@@ -37,80 +37,87 @@ function formatDate(isoString: string): string {
   }
 }
 
-// ─── Screen management ────────────────────────────────────────────────
-function showScreen(screenId: string): void {
-  const screens = document.querySelectorAll('.screen');
-  screens.forEach((screen) => {
-    screen.classList.remove('active');
-  });
-  const targetScreen = document.getElementById(screenId);
-  if (targetScreen) {
-    targetScreen.classList.add('active');
-  }
-}
-
-// ─── Setup Screen ────────────────────────────────────────────────────
-function renderSetupScreen(): void {
-  showScreen('screen-setup');
-}
-
 // ─── Item list rendering (setup and settings) ────────────────────────
-function renderSetupItems(items: Item[], editingItemId: string | null, containerId?: string): void {
-  const container = document.getElementById(containerId || 'setup-items-list');
+function emptyHint(text: string): HTMLElement {
+  const hint = document.createElement('p');
+  hint.className = 'empty-hint';
+  hint.textContent = text;
+  return hint;
+}
+
+function iconButton(className: string, symbol: string, label: string, itemId: string): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = `btn-icon ${className}`;
+  button.dataset.id = itemId;
+  button.setAttribute('aria-label', label);
+  button.textContent = symbol;
+  return button;
+}
+
+function editInput(type: string, className: string, label: string, value: string): HTMLInputElement {
+  const input = document.createElement('input');
+  input.type = type;
+  input.className = className;
+  input.setAttribute('aria-label', label);
+  input.autocomplete = 'off';
+  input.value = value;
+  return input;
+}
+
+function textSpan(className: string, text: string): HTMLSpanElement {
+  const span = document.createElement('span');
+  span.className = className;
+  span.textContent = text;
+  return span;
+}
+
+function buildEditRow(item: Item): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'setup-item-row setup-item-edit';
+  row.append(
+    editInput('text', 'text-input edit-name', 'Artikelname', item.name),
+    editInput('text', 'text-input edit-price', 'Preis', formatAmount(item.price)),
+    editInput('color', 'color-input edit-color', 'Farbe', item.color),
+    iconButton('btn-save-item', '✓', 'Speichern', item.id),
+    iconButton('btn-cancel-edit', '✕', 'Abbrechen', item.id),
+  );
+  return row;
+}
+
+function buildItemRow(item: Item): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'setup-item-row';
+  row.draggable = true;
+  const handle = textSpan('drag-handle', '⠿');
+  handle.setAttribute('aria-hidden', 'true');
+  const color = textSpan('setup-item-color', '');
+  color.style.background = item.color;
+  row.append(
+    handle,
+    color,
+    textSpan('setup-item-name', item.name),
+    textSpan('setup-item-price', formatCurrency(item.price)),
+    iconButton('btn-remove-item', '✕', 'Artikel entfernen', item.id),
+  );
+  return row;
+}
+
+function renderSetupItems(items: Item[], editingItemId: string | null): void {
+  const container = document.getElementById('setup-items-list');
   if (!container) return;
-  container.innerHTML = '';
   if (items.length === 0) {
-    container.innerHTML = '<p class="empty-hint">Noch keine Artikel. Füge oben Artikel hinzu.</p>';
+    container.replaceChildren(emptyHint('Noch keine Artikel. Füge Artikel hinzu.'));
     return;
   }
-  items.forEach((item) => {
-    const div = document.createElement('div');
-    div.dataset.id = item.id;
-
-    if (item.id === editingItemId) {
-      div.className = 'setup-item-row setup-item-edit';
-      div.innerHTML =
-        '<input type="text" class="text-input edit-name" value="' +
-        escapeAttr(item.name) +
-        '" aria-label="Artikelname" autocomplete="off">' +
-        '<input type="text" class="text-input edit-price" value="' +
-        escapeAttr(formatAmount(item.price)) +
-        '" aria-label="Preis" autocomplete="off">' +
-        '<input type="color" class="color-input edit-color" value="' +
-        escapeAttr(item.color) +
-        '" aria-label="Farbe">' +
-        '<button class="btn-icon btn-save-item" data-id="' +
-        escapeAttr(item.id) +
-        '" aria-label="Speichern">✓</button>' +
-        '<button class="btn-icon btn-cancel-edit" data-id="' +
-        escapeAttr(item.id) +
-        '" aria-label="Abbrechen">✕</button>';
-    } else {
-      div.className = 'setup-item-row';
-      div.draggable = true;
-      div.innerHTML =
-        '<span class="drag-handle" aria-hidden="true">⠿</span>' +
-        '<span class="setup-item-color" style="background:' +
-        escapeAttr(item.color) +
-        '"></span>' +
-        '<span class="setup-item-name">' +
-        escapeHtml(item.name) +
-        '</span>' +
-        '<span class="setup-item-price">' +
-        formatCurrency(item.price) +
-        '</span>' +
-        '<button class="btn-icon btn-remove-item" data-id="' +
-        escapeAttr(item.id) +
-        '" aria-label="Artikel entfernen">✕</button>';
-    }
-    container.appendChild(div);
-  });
-
-  // Auto-focus the name field when entering edit mode
-  if (editingItemId) {
-    const nameInput = container.querySelector('.edit-name') as HTMLInputElement;
-    if (nameInput) nameInput.focus();
-  }
+  container.replaceChildren(
+    ...items.map((item) => {
+      const row = item.id === editingItemId ? buildEditRow(item) : buildItemRow(item);
+      row.dataset.id = item.id;
+      return row;
+    }),
+  );
+  container.querySelector<HTMLInputElement>('.edit-name')?.focus();
 }
 
 // ─── Cashier ─────────────────────────────────────────────────────────
@@ -205,25 +212,6 @@ function on(id: string, event: string, handler: EventListener): void {
 function setText(id: string, text: string): void {
   const el = document.getElementById(id);
   if (el) el.textContent = text;
-}
-
-// ─── XSS helpers ─────────────────────────────────────────────────────
-function escapeHtml(str: string): string {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function escapeAttr(str: string): string {
-  return String(str)
-    .replace(/&/g, '&amp;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
 }
 
 // ─── Setup item drag-and-drop ────────────────────────────────────────
@@ -363,14 +351,13 @@ async function shareOrDownloadFile(fileName: string, type: string, content: stri
 }
 
 export const UI = {
+  emptyHint,
   trySave,
   downloadFile,
   shareOrDownloadFile,
   formatAmount,
   formatCurrency,
   formatDate,
-  showScreen,
-  renderSetupScreen,
   renderSetupItems,
   bindSetupItemsDragDrop,
   renderItemGrid,
@@ -379,6 +366,4 @@ export const UI = {
   readItemEditRow,
   setText,
   on,
-  escapeHtml,
-  escapeAttr,
 };

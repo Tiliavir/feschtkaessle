@@ -33,10 +33,8 @@ const SettingsApp = (() => {
   function renderAllEvents(): void {
     const container = document.getElementById('all-events-list');
     if (!container) return;
-    container.innerHTML = '';
-
     if (state.events.length === 0) {
-      container.innerHTML = '<p class="empty-hint">Keine Veranstaltungen vorhanden.</p>';
+      container.replaceChildren(UI.emptyHint('Keine Veranstaltungen vorhanden.'));
       return;
     }
 
@@ -44,6 +42,7 @@ const SettingsApp = (() => {
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
 
+    container.replaceChildren();
     sorted.forEach((event) => {
       const totals = Models.calculateEventTotals(event);
       const isActive = event.id === state.activeEventId;
