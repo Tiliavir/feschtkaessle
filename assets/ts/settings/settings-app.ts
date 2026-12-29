@@ -30,6 +30,13 @@ const SettingsApp = (() => {
     if (closeBtn) closeBtn.disabled = !active;
   }
 
+  function openEvent(event: FestEvent): void {
+    const opened = UI.trySave(() => {
+      state = Storage.openEvent(event.id);
+    });
+    if (opened) location.href = document.baseURI;
+  }
+
   function deleteEvent(event: FestEvent): void {
     if (!confirm(`Veranstaltung "${event.name}" wirklich löschen?`)) return;
     const deleted = UI.trySave(() => {
@@ -106,12 +113,7 @@ const SettingsApp = (() => {
         openBtn.type = 'button';
         openBtn.className = 'all-event-link all-event-open';
         openBtn.textContent = event.closed ? 'Wieder öffnen' : 'Zur Kasse';
-        openBtn.addEventListener('click', () => {
-          const opened = UI.trySave(() => {
-            state = Storage.openEvent(event.id);
-          });
-          if (opened) location.href = document.baseURI;
-        });
+        openBtn.addEventListener('click', () => openEvent(event));
         actionsDiv.appendChild(openBtn);
       }
       actionsDiv.appendChild(editLink);
