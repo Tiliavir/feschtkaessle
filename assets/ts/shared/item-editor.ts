@@ -7,10 +7,12 @@ import { UI } from './ui';
 // remove and drag-and-drop reorder. The page owns where the items live.
 interface ItemStore {
   getItems(): Item[];
-  setItems(items: Item[]): void;
+  // Returns false if the items could not be saved.
+  setItems(items: Item[]): boolean;
 }
 
 interface ItemEditor {
+  isEditing(): boolean;
   render(): void;
   stopEditing(): void;
 }
@@ -20,6 +22,12 @@ function bindItemEditor(store: ItemStore): ItemEditor {
 
   function render(): void {
     UI.renderSetupItems(store.getItems(), editingItemId);
+  }
+
+  function parsePrice(text: string): number | null {
+    const price = Models.parseAmount(text);
+    if (price === null) alert('Bitte Preis als Zahl eingeben, z. B. 2,50 oder -2.');
+    return price;
   }
 
   function stopEditing(): void {
@@ -32,17 +40,14 @@ function bindItemEditor(store: ItemStore): ItemEditor {
     const priceInput = document.getElementById('item-price') as HTMLInputElement | null;
     const colorInput = document.getElementById('item-color') as HTMLInputElement | null;
     const name = nameInput ? nameInput.value.trim() : '';
-    const price = priceInput ? priceInput.value : '';
     const color = colorInput ? colorInput.value.trim() : '#cccccc';
     if (!name) {
       alert('Bitte Artikelname eingeben.');
       return;
     }
-    if (price === '') {
-      alert('Bitte Preis eingeben.');
-      return;
-    }
-    store.setItems([...store.getItems(), Models.createItem(name, price, color)]);
+    const price = parsePrice(priceInput ? priceInput.value : '');
+    if (price === null) return;
+    if (!store.setItems([...store.getItems(), Models.createItem(name, price, color)])) return;
     stopEditing();
     if (nameInput) nameInput.value = '';
     if (priceInput) priceInput.value = '';
@@ -57,11 +62,12 @@ function bindItemEditor(store: ItemStore): ItemEditor {
       alert('Bitte Artikelname eingeben.');
       return;
     }
-    const price = Models.safeParseFloat(values.price);
-    store.setItems(
-      store.getItems().map((i) => (i.id === id ? { ...i, name: values.name, price, color: values.color } : i)),
-    );
-    stopEditing();
+    const price = parsePrice(values.price);
+    if (price === null) return;
+    const items = store
+      .getItems()
+      .map((i) => (i.id === id ? { ...i, name: values.name, price, color: values.color } : i));
+    if (store.setItems(items)) stopEditing();
   }
 
   function handleClick(container: HTMLElement, target: HTMLElement): void {
@@ -106,7 +112,7 @@ function bindItemEditor(store: ItemStore): ItemEditor {
     UI.bindSetupItemsDragDrop(container, reorder);
   }
 
-  return { render, stopEditing };
+  return { isEditing: () => editingItemId !== null, render, stopEditing };
 }
 
 export const ItemEditor = {

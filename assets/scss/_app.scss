@@ -331,6 +331,17 @@ body {
 }
 
 // ─── Cashier screen ───────────────────────────────────────────────────────────
+// ─── Unreadable data notice ───────────────────────────────────────────────────
+.recovery {
+  border: 2px solid $color-danger;
+
+  &:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+}
+
 // ─── Install suggestion (cashier) ─────────────────────────────────────────────
 .install-bar {
   background: #e8f4fd;

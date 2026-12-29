@@ -1,9 +1,9 @@
-import type { PersistenceStatus } from '../shared/index';
-import { EventConfigs, Install, Models, Storage, UI, Vision, VisionError } from '../shared/index';
+import type { AppState, PersistenceStatus } from '../shared/index';
+import { EventConfigs, Install, Models, Recovery, Storage, UI, Vision, VisionError } from '../shared/index';
 
 // ─── Settings Page ────────────────────────────────────────────────────────────
 const SettingsApp = (() => {
-  let state = Storage.loadState();
+  let state: AppState;
 
   function init(): void {
     state = Storage.loadState();
@@ -11,6 +11,12 @@ const SettingsApp = (() => {
     renderAllEvents();
     bindEvents();
     Install.bind();
+    Recovery.bind();
+    Storage.onExternalChange(() => {
+      state = Storage.loadState();
+      renderActiveEvent();
+      renderAllEvents();
+    });
     void Storage.getPersistenceStatus().then(renderPersistence);
   }
 
@@ -89,7 +95,10 @@ const SettingsApp = (() => {
           const ev = event;
           return () => {
             if (!confirm(`Veranstaltung "${ev.name}" wirklich löschen?`)) return;
-            state = Storage.deleteEvent(state, ev.id);
+            const deleted = UI.trySave(() => {
+              state = Storage.deleteEvent(ev.id);
+            });
+            if (!deleted) return;
             renderActiveEvent();
             renderAllEvents();
           };
@@ -165,7 +174,9 @@ const SettingsApp = (() => {
     if (deviceInput) {
       deviceInput.value = state.deviceName;
       deviceInput.addEventListener('change', () => {
-        state = Storage.setDeviceName(state, deviceInput.value);
+        UI.trySave(() => {
+          state = Storage.setDeviceName(deviceInput.value);
+        });
       });
     }
 
@@ -182,7 +193,10 @@ const SettingsApp = (() => {
       const active = Storage.getActiveEvent(state);
       if (!active) return;
       if (!confirm(`Veranstaltung "${active.name}" wirklich beenden?`)) return;
-      state = Storage.closeEvent(state, active.id);
+      const closed = UI.trySave(() => {
+        state = Storage.closeEvent(active.id);
+      });
+      if (!closed) return;
       renderActiveEvent();
       renderAllEvents();
       const notice = document.getElementById('close-notice');

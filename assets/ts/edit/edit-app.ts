@@ -1,8 +1,9 @@
+import type { AppState } from '../shared/index';
 import { EventConfigs, ItemEditor, Storage, UI } from '../shared/index';
 
 // ─── Edit Page ────────────────────────────────────────────────────────────────
 const EditApp = (() => {
-  let state = Storage.loadState();
+  let state: AppState;
   let eventId: string | null = null;
 
   function init(): void {
@@ -22,16 +23,23 @@ const EditApp = (() => {
     const titleEl = document.getElementById('edit-event-name');
     if (titleEl) titleEl.textContent = event.name;
 
-    ItemEditor.bind({
+    const editor = ItemEditor.bind({
       getItems: () => {
         const current = currentEvent();
         return current ? current.items : [];
       },
       setItems: (items) => {
-        if (eventId) state = Storage.setEventItems(state, eventId, items);
+        return UI.trySave(() => {
+          state = Storage.setEventItems(event.id, items);
+        });
       },
-    }).render();
+    });
+    editor.render();
     bindEvents();
+    Storage.onExternalChange(() => {
+      state = Storage.loadState();
+      if (!editor.isEditing()) editor.render();
+    });
   }
 
   function currentEvent() {

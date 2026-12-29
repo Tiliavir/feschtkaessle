@@ -65,7 +65,7 @@ test('older data gets transaction and device ids once', async ({ page }) => {
   expect(first.deviceId).toEqual(expect.any(String));
   expect(first.events[0].transactions[0].id).toEqual(expect.any(String));
   expect(first.events[0].transactions[0].deviceId).toBe(first.deviceId);
-  expect(first.events[0].importedItems).toEqual([]);
+  expect(first.events[0].transactions[0].items[0]).toMatchObject({ name: 'Wasser', price: 1.5 });
 
   await page.reload();
   expect(await read()).toEqual(first);

@@ -6,6 +6,7 @@
   </header>
 
   <div class="setup-main">
+    {{ partial "recovery.html" . }}
     <h2 class="start-title">Wie möchtest du starten?</h2>
     <div class="start-cards">
       <button id="start-photo" class="start-card start-card-wide" type="button">
@@ -141,10 +142,10 @@
           <label for="item-price" class="field-label">Preis (€)</label>
           <input
             id="item-price"
-            type="number"
+            type="text"
             class="text-input"
-            placeholder="Preis (€)"
-            step="0.01"
+            placeholder="z. B. 2,50"
+            autocomplete="off"
           >
           <div class="color-row">
             <label for="item-color" class="field-label">Farbe</label>

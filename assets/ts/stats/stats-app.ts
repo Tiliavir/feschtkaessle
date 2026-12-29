@@ -3,7 +3,7 @@ import { Models, Sales, Storage, UI } from '../shared/index';
 
 // ─── Stats Page ───────────────────────────────────────────────────────────────
 const StatsApp = (() => {
-  let state: AppState = Storage.loadState();
+  let state: AppState;
   let eventId: string | null = null;
 
   function currentEvent(): Event | null {
@@ -29,6 +29,11 @@ const StatsApp = (() => {
 
     render(event);
     bindEvents();
+    Storage.onExternalChange(() => {
+      state = Storage.loadState();
+      const current = currentEvent();
+      if (current) render(current);
+    });
   }
 
   function render(event: Event): void {
@@ -101,11 +106,21 @@ const StatsApp = (() => {
     ) {
       return;
     }
-    const result = Sales.merge(state, event, data);
-    state = Storage.updateEvent(state, result.event);
-    render(result.event);
-    const skipped = result.skipped > 0 ? `, ${result.skipped} waren schon vorhanden` : '';
-    UI.setText('sales-status', `${result.added} Transaktionen übernommen${skipped}.`);
+    let added = 0;
+    let skipped = 0;
+    const saved = UI.trySave(() => {
+      state = Storage.updateEvent(event.id, (current) => {
+        const result = Sales.merge(state, current, data);
+        added = result.added;
+        skipped = result.skipped;
+        return result.event;
+      });
+    });
+    const merged = currentEvent();
+    if (!saved || !merged) return;
+    render(merged);
+    const suffix = skipped > 0 ? `, ${skipped} waren schon vorhanden` : '';
+    UI.setText('sales-status', `${added} Transaktionen übernommen${suffix}.`);
   }
 
   function renderDevicesTable(event: Event): void {
@@ -158,9 +173,9 @@ const StatsApp = (() => {
     const tbody = document.getElementById('items-table-body');
     if (!tbody) return;
     tbody.replaceChildren();
-    const sold = Models.calculateItemsSold(event);
-
-    const entries = Object.values(sold).sort((a: ItemSoldInfo, b: ItemSoldInfo) => b.quantity - a.quantity);
+    const entries = Models.calculateItemsSold(event);
+    // The price is only shown where it tells two rows apart (price changed during the event).
+    const soldAtSeveralPrices = (entry: ItemSoldInfo) => entries.filter((e) => e.name === entry.name).length > 1;
 
     if (entries.length === 0) {
       const tr = document.createElement('tr');
@@ -176,7 +191,9 @@ const StatsApp = (() => {
     entries.forEach((entry: ItemSoldInfo) => {
       const tr = document.createElement('tr');
       const nameTd = document.createElement('td');
-      nameTd.textContent = entry.name;
+      nameTd.textContent = soldAtSeveralPrices(entry)
+        ? `${entry.name} (${UI.formatCurrency(entry.price)})`
+        : entry.name;
       const qtyTd = document.createElement('td');
       qtyTd.textContent = String(entry.quantity);
       const revTd = document.createElement('td');
