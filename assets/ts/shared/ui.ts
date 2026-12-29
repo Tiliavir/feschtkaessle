@@ -1,9 +1,13 @@
-import type { Event, Item } from './models';
+import type { Item } from './models';
 import { StorageError } from './storage';
 
 // ─── Format helpers ──────────────────────────────────────────────────
+function formatAmount(value: number): string {
+  return value.toFixed(2).replace('.', ',');
+}
+
 function formatCurrency(value: number): string {
-  return `${value.toFixed(2).replace('.', ',')} €`;
+  return `${formatAmount(value)} €`;
 }
 
 // Runs a change that is saved. If saving fails, the user is told and the result is false:
@@ -70,7 +74,7 @@ function renderSetupItems(items: Item[], editingItemId: string | null, container
         escapeAttr(item.name) +
         '" aria-label="Artikelname" autocomplete="off">' +
         '<input type="text" class="text-input edit-price" value="' +
-        escapeAttr(item.price.toFixed(2).replace('.', ',')) +
+        escapeAttr(formatAmount(item.price)) +
         '" aria-label="Preis" autocomplete="off">' +
         '<input type="color" class="color-input edit-color" value="' +
         escapeAttr(item.color) +
@@ -109,46 +113,54 @@ function renderSetupItems(items: Item[], editingItemId: string | null, container
   }
 }
 
-// ─── Cashier Screen ──────────────────────────────────────────────────
-function renderCashierScreen(event: Event, cart: Record<string, number>): void {
-  showScreen('screen-cashier');
-  const title = document.getElementById('cashier-event-name');
-  if (title) title.textContent = event.name;
-  renderItemGrid(event.items, cart);
-}
-
-function renderItemGrid(items: Item[], cart: Record<string, number>): void {
+// ─── Cashier ─────────────────────────────────────────────────────────
+// Two buttons per tile: the tile adds one, the badge with the quantity takes one away.
+function renderItemGrid(items: Item[]): void {
   const grid = document.getElementById('item-grid');
   if (!grid) return;
-  grid.innerHTML = '';
-  items.forEach((item) => {
-    const qty = cart[item.id] || 0;
-    const tile = document.createElement('button');
-    tile.className = 'item-tile';
-    tile.style.backgroundColor = item.color;
-    tile.dataset.id = item.id;
-    tile.setAttribute('aria-label', `${item.name} ${formatCurrency(item.price)}`);
+  grid.replaceChildren(
+    ...items.map((item) => {
+      const tile = document.createElement('div');
+      tile.className = 'item-tile';
+      tile.style.backgroundColor = item.color;
+      tile.dataset.id = item.id;
 
-    const nameEl = document.createElement('span');
-    nameEl.className = 'tile-name';
-    nameEl.textContent = item.name;
+      const add = document.createElement('button');
+      add.type = 'button';
+      add.className = 'tile-add';
+      const name = document.createElement('span');
+      name.className = 'tile-name';
+      name.textContent = item.name;
+      const price = document.createElement('span');
+      price.className = 'tile-price';
+      price.textContent = formatCurrency(item.price);
+      add.append(name, price);
 
-    const priceEl = document.createElement('span');
-    priceEl.className = 'tile-price';
-    priceEl.textContent = formatCurrency(item.price);
+      const minus = document.createElement('button');
+      minus.type = 'button';
+      minus.className = 'tile-minus';
+      minus.hidden = true;
+      const quantity = document.createElement('span');
+      quantity.className = 'tile-qty';
+      minus.append(quantity);
 
-    tile.appendChild(nameEl);
-    tile.appendChild(priceEl);
+      tile.append(add, minus);
+      return tile;
+    }),
+  );
+}
 
-    if (qty > 0) {
-      const qtyEl = document.createElement('span');
-      qtyEl.className = 'tile-qty';
-      qtyEl.textContent = String(qty);
-      qtyEl.title = 'Anzahl verringern';
-      tile.appendChild(qtyEl);
-    }
-
-    grid.appendChild(tile);
+// Changes only the badges: rebuilding the tiles would lose the keyboard focus.
+function renderQuantities(cart: Record<string, number>): void {
+  document.querySelectorAll<HTMLElement>('#item-grid .item-tile').forEach((tile) => {
+    const quantity = cart[tile.dataset.id ?? ''] ?? 0;
+    const minus = tile.querySelector<HTMLElement>('.tile-minus');
+    const badge = tile.querySelector('.tile-qty');
+    if (!minus || !badge) return;
+    minus.hidden = quantity === 0;
+    badge.textContent = String(quantity);
+    const name = tile.querySelector('.tile-name')?.textContent ?? '';
+    minus.setAttribute('aria-label', `${name}: ${quantity} gewählt, eins weniger`);
   });
 }
 
@@ -354,14 +366,15 @@ export const UI = {
   trySave,
   downloadFile,
   shareOrDownloadFile,
+  formatAmount,
   formatCurrency,
   formatDate,
   showScreen,
   renderSetupScreen,
   renderSetupItems,
   bindSetupItemsDragDrop,
-  renderCashierScreen,
   renderItemGrid,
+  renderQuantities,
   renderTransactionBar,
   readItemEditRow,
   setText,

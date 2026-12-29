@@ -210,8 +210,24 @@ function addTransaction(eventId: string, transaction: Transaction): AppState {
   return updateEvent(eventId, (event) => ({ ...event, transactions: [...event.transactions, transaction] }));
 }
 
+function removeTransaction(eventId: string, transactionId: string): AppState {
+  return updateEvent(eventId, (event) => ({
+    ...event,
+    transactions: event.transactions.filter((tx) => tx.id !== transactionId),
+  }));
+}
+
 function setDeviceName(deviceName: string): AppState {
   return update((state) => ({ ...state, deviceName: deviceName.trim() }));
+}
+
+// Makes an event the one of the cashier; a closed one is reopened.
+function openEvent(eventId: string): AppState {
+  return update((state) => ({
+    ...state,
+    events: state.events.map((e) => (e.id === eventId ? { ...e, closed: false } : e)),
+    activeEventId: eventId,
+  }));
 }
 
 function closeEvent(eventId: string): AppState {
@@ -269,7 +285,9 @@ export const Storage = {
   updateEvent,
   setEventItems,
   addTransaction,
+  removeTransaction,
   setDeviceName,
+  openEvent,
   closeEvent,
   deleteEvent,
   getUnreadable,

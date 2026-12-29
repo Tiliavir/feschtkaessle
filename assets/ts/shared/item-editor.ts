@@ -19,6 +19,8 @@ interface ItemEditor {
 
 function bindItemEditor(store: ItemStore): ItemEditor {
   let editingItemId: string | null = null;
+  // Position and item of the last removal, for "Rückgängig".
+  let removed: { index: number; item: Item } | null = null;
 
   function render(): void {
     UI.renderSetupItems(store.getItems(), editingItemId);
@@ -70,11 +72,35 @@ function bindItemEditor(store: ItemStore): ItemEditor {
     if (store.setItems(items)) stopEditing();
   }
 
+  function renderUndo(): void {
+    const box = document.getElementById('item-undo');
+    if (box) box.hidden = removed === null;
+    if (removed) UI.setText('item-undo-text', `„${removed.item.name}“ entfernt.`);
+  }
+
+  function removeItem(id: string): void {
+    const items = store.getItems();
+    const index = items.findIndex((i) => i.id === id);
+    if (index < 0 || !store.setItems(items.filter((i) => i.id !== id))) return;
+    removed = { index, item: items[index] };
+    renderUndo();
+    stopEditing();
+  }
+
+  function undoRemove(): void {
+    if (!removed) return;
+    const items = store.getItems().slice();
+    items.splice(removed.index, 0, removed.item);
+    if (!store.setItems(items)) return;
+    removed = null;
+    renderUndo();
+    render();
+  }
+
   function handleClick(container: HTMLElement, target: HTMLElement): void {
     const removeBtn = target.closest<HTMLElement>('.btn-remove-item');
     if (removeBtn) {
-      store.setItems(store.getItems().filter((i) => i.id !== removeBtn.dataset.id));
-      stopEditing();
+      removeItem(removeBtn.dataset.id ?? '');
       return;
     }
     const saveBtn = target.closest<HTMLElement>('.btn-save-item');
@@ -103,6 +129,8 @@ function bindItemEditor(store: ItemStore): ItemEditor {
 
   const addBtn = document.getElementById('btn-add-item');
   if (addBtn) addBtn.addEventListener('click', addItem);
+
+  UI.on('btn-undo-item', 'click', undoRemove);
 
   const container = document.getElementById('setup-items-list');
   if (container) {

@@ -105,6 +105,19 @@ const SettingsApp = (() => {
         })(),
       );
 
+      if (!isActive) {
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'all-event-link all-event-open';
+        openBtn.textContent = event.closed ? 'Wieder öffnen' : 'Zur Kasse';
+        openBtn.addEventListener('click', () => {
+          const opened = UI.trySave(() => {
+            state = Storage.openEvent(event.id);
+          });
+          if (opened) location.href = document.baseURI;
+        });
+        actionsDiv.appendChild(openBtn);
+      }
       actionsDiv.appendChild(editLink);
       actionsDiv.appendChild(statsLink);
       actionsDiv.appendChild(templateLink);
