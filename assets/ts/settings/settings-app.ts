@@ -1,4 +1,4 @@
-import type { AppState, PersistenceStatus } from '../shared/index';
+import type { AppState, Event as FestEvent, PersistenceStatus } from '../shared/index';
 import { EventConfigs, Install, Models, Recovery, Storage, UI, Vision, VisionError } from '../shared/index';
 
 // ─── Settings Page ────────────────────────────────────────────────────────────
@@ -28,6 +28,16 @@ const SettingsApp = (() => {
     UI.setText('settings-tx-count', String(totals.transactionCount));
     const closeBtn = document.getElementById('btn-close-event') as HTMLButtonElement | null;
     if (closeBtn) closeBtn.disabled = !active;
+  }
+
+  function deleteEvent(event: FestEvent): void {
+    if (!confirm(`Veranstaltung "${event.name}" wirklich löschen?`)) return;
+    const deleted = UI.trySave(() => {
+      state = Storage.deleteEvent(event.id);
+    });
+    if (!deleted) return;
+    renderActiveEvent();
+    renderAllEvents();
   }
 
   function renderAllEvents(): void {
@@ -89,21 +99,7 @@ const SettingsApp = (() => {
       const deleteBtn = document.createElement('button');
       deleteBtn.className = 'all-event-delete';
       deleteBtn.textContent = 'Löschen';
-      deleteBtn.addEventListener(
-        'click',
-        (() => {
-          const ev = event;
-          return () => {
-            if (!confirm(`Veranstaltung "${ev.name}" wirklich löschen?`)) return;
-            const deleted = UI.trySave(() => {
-              state = Storage.deleteEvent(ev.id);
-            });
-            if (!deleted) return;
-            renderActiveEvent();
-            renderAllEvents();
-          };
-        })(),
-      );
+      deleteBtn.addEventListener('click', () => deleteEvent(event));
 
       if (!isActive) {
         const openBtn = document.createElement('button');
