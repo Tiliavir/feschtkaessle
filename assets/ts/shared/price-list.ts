@@ -85,8 +85,9 @@ function splitPrice(line: string): { head: string; sign: string; token: string }
 
 function parsePrice(sign: string, token: string): number {
   const [whole, fraction] = token.split(/[.,]/);
-  const cents = fraction === undefined || fraction === '-' ? 0 : Number(fraction.padEnd(2, '0'));
-  const value = Number(whole) + cents / 100;
+  const cents = fraction === undefined || fraction === '-' ? '00' : fraction.padEnd(2, '0');
+  // One division of whole cents: 4 + 0.69 would be 4.6899999999999995.
+  const value = Number(whole + cents) / 100;
   return sign === '' ? value : -value;
 }
 

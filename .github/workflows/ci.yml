@@ -12,8 +12,7 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,8 +52,15 @@ jobs:
           path: playwright-report/
           retention-days: 3
 
+  # Own job without checkout: the merge token is never present where npm packages run.
+  # The author decides, not the last pusher, so a repaired Dependabot PR still merges itself.
+  auto-merge:
+    needs: validate
+    if: github.event_name == 'pull_request' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
       - name: Dependabot Auto Merge
-        if: ${{ github.actor == 'dependabot[bot]' && github.event_name == 'pull_request' }}
         run: gh pr merge --auto --merge "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}

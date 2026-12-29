@@ -7,15 +7,7 @@
 <body class="full-page">
   {{ block "content" . }}{{ end }}
 
-  {{- with resources.Get "ts/shared/index.ts" | js.Build | minify }}
-  <script>{{ .Content | safeJS }}</script>
-  {{- end }}
-
   {{- partial "pwa.html" . }}
-
-  {{ range .Page.Params.CustomExternalJs -}}
-    <script defer src="{{ . }}"></script>
-  {{- end }}
 
   {{ with .Page.Params.tsEntry }}
     {{ with resources.Get . | js.Build | minify }}

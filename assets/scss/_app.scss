@@ -36,18 +36,6 @@ body {
   overflow-x: hidden;
 }
 
-// ─── Screen management ────────────────────────────────────────────────────────
-.screen {
-  display: none;
-  flex-direction: column;
-  height: 100vh;
-  overflow: hidden;
-
-  &.active {
-    display: flex;
-  }
-}
-
 // ─── App header ───────────────────────────────────────────────────────────────
 .app-header {
   background: $color-header-bg;
@@ -627,49 +615,6 @@ body {
   font-size: 0.95rem;
   font-weight: 700;
   color: $color-text;
-}
-
-// ─── Past events list ─────────────────────────────────────────────────────────
-.past-events-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.past-event-row {
-  display: grid;
-  grid-template-columns: 1fr auto auto auto;
-  gap: 0.5rem;
-  align-items: center;
-  background: $color-subtle;
-  border-radius: $radius-sm;
-  padding: 0.6rem 0.75rem;
-  font-size: 0.9rem;
-}
-
-.past-event-name {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.past-event-date {
-  color: #888;
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-
-.past-event-revenue {
-  font-weight: 700;
-  color: $color-green;
-  white-space: nowrap;
-}
-
-.past-event-tx {
-  color: #888;
-  font-size: 0.8rem;
-  white-space: nowrap;
 }
 
 // ─── Responsive tweaks ────────────────────────────────────────────────────────

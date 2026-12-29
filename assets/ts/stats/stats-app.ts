@@ -212,8 +212,8 @@ const StatsApp = (() => {
 
     const transactions = event.transactions;
     if (transactions.length === 0) {
-      countContainer.innerHTML = '<p class="empty-hint">Keine Transaktionen vorhanden.</p>';
-      amountContainer.innerHTML = '<p class="empty-hint">Keine Transaktionen vorhanden.</p>';
+      countContainer.replaceChildren(UI.emptyHint('Keine Transaktionen vorhanden.'));
+      amountContainer.replaceChildren(UI.emptyHint('Keine Transaktionen vorhanden.'));
       return;
     }
 
@@ -237,8 +237,6 @@ const StatsApp = (() => {
   }
 
   function drawLineChart(container: HTMLElement, data: { label: string; value: number }[], ariaLabel: string): void {
-    container.innerHTML = '';
-
     const NS = 'http://www.w3.org/2000/svg';
     const width = 600;
     const height = 220;
@@ -335,7 +333,7 @@ const StatsApp = (() => {
     polyline.setAttribute('stroke-width', '2');
     svg.insertBefore(polyline, svg.childNodes[2] || null);
 
-    container.appendChild(svg);
+    container.replaceChildren(svg);
   }
 
   return { init };
