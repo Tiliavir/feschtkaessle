@@ -36,18 +36,6 @@ body {
   overflow-x: hidden;
 }
 
-// ─── Screen management ────────────────────────────────────────────────────────
-.screen {
-  display: none;
-  flex-direction: column;
-  height: 100vh;
-  overflow: hidden;
-
-  &.active {
-    display: flex;
-  }
-}
-
 // ─── App header ───────────────────────────────────────────────────────────────
 .app-header {
   background: $color-header-bg;
@@ -79,6 +67,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
+  min-height: 44px;
   padding: 0.75rem 1.25rem;
   border: none;
   border-radius: $radius-md;
@@ -130,6 +119,8 @@ body {
 .btn-icon-only {
   background: transparent;
   color: $color-white;
+  min-height: 44px;
+  min-width: 44px;
   padding: 0.5rem;
   font-size: 1.4rem;
   line-height: 1;
@@ -228,7 +219,7 @@ body {
   gap: 0.6rem;
   background: $color-subtle;
   border-radius: $radius-sm;
-  padding: 0.5rem 0.75rem;
+  padding: 0 0.25rem 0 0.75rem;
   border: 2px solid transparent;
   cursor: pointer;
 
@@ -273,6 +264,8 @@ body {
 }
 
 .btn-save-item {
+  min-height: 44px;
+  min-width: 44px;
   background: none;
   border: none;
   color: #27ae60;
@@ -284,6 +277,11 @@ body {
 }
 
 .drag-handle {
+  align-content: center;
+  margin-left: -0.75rem;
+  min-height: 44px;
+  min-width: 44px;
+  text-align: center;
   cursor: grab;
   color: #bbb;
   flex-shrink: 0;
@@ -313,6 +311,8 @@ body {
 }
 
 .btn-remove-item {
+  min-height: 44px;
+  min-width: 44px;
   background: none;
   border: none;
   color: $color-danger;
@@ -409,29 +409,58 @@ body {
 }
 
 .item-tile {
-  position: relative;
-  border: none;
   border-radius: $radius-lg;
-  padding: 1rem 0.75rem;
-  min-height: 90px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  cursor: pointer;
   box-shadow: $shadow-md;
+  display: flex;
+  min-height: 90px;
+  position: relative;
 
   @media (prefers-reduced-motion: no-preference) {
     transition: transform 0.1s, box-shadow 0.1s;
   }
 
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
-  text-align: left;
-
   &:active {
-    transform: scale(0.95);
     box-shadow: 0 1px 3px #0000001a; // 10% opacity (0.10)
+    transform: scale(0.95);
+  }
+}
+
+.tile-add {
+  -webkit-tap-highlight-color: transparent;
+  align-items: flex-start;
+  background: transparent;
+  border: none;
+  border-radius: inherit;
+  cursor: pointer;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  font: inherit;
+  justify-content: center;
+  min-width: 0;
+  padding: 1rem 0.75rem;
+  text-align: left;
+  touch-action: manipulation;
+}
+
+// The touch target is larger than the visible badge.
+.tile-minus {
+  -webkit-tap-highlight-color: transparent;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 6px 8px;
+  position: absolute;
+  right: 0;
+  top: 0;
+  touch-action: manipulation;
+
+  &:not([hidden]) {
+    align-items: flex-start;
+    display: flex;
+    justify-content: flex-end;
   }
 }
 
@@ -450,9 +479,6 @@ body {
 }
 
 .tile-qty {
-  position: absolute;
-  top: 6px;
-  right: 8px;
   background: #000000a6; // 65% opacity (0.65)
   color: $color-white;
   font-size: 1.1rem;
@@ -465,6 +491,28 @@ body {
   justify-content: center;
   padding: 0 4px;
   line-height: 1;
+}
+
+// ─── Undo (last sale, removed item) ───────────────────────────────────────────
+.undo-bar:not([hidden]) {
+  align-items: center;
+  color: #444;
+  display: flex;
+  font-size: 0.95rem;
+  gap: 0.5rem;
+  justify-content: space-between;
+}
+
+.btn-undo {
+  background: transparent;
+  border: none;
+  color: #1f618d;
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0 0.25rem;
+  text-decoration: underline;
 }
 
 // ─── Transaction bar ──────────────────────────────────────────────────────────
@@ -515,6 +563,7 @@ body {
   padding: 0.5rem 0.75rem;
   border: 2px solid $color-border;
   border-radius: $radius-sm;
+  min-height: 44px;
   font-size: 1.05rem;
   font-weight: 600;
   max-width: 160px;
@@ -568,49 +617,6 @@ body {
   color: $color-text;
 }
 
-// ─── Past events list ─────────────────────────────────────────────────────────
-.past-events-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.past-event-row {
-  display: grid;
-  grid-template-columns: 1fr auto auto auto;
-  gap: 0.5rem;
-  align-items: center;
-  background: $color-subtle;
-  border-radius: $radius-sm;
-  padding: 0.6rem 0.75rem;
-  font-size: 0.9rem;
-}
-
-.past-event-name {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.past-event-date {
-  color: #888;
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-
-.past-event-revenue {
-  font-weight: 700;
-  color: $color-green;
-  white-space: nowrap;
-}
-
-.past-event-tx {
-  color: #888;
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-
 // ─── Responsive tweaks ────────────────────────────────────────────────────────
 @media (min-width: 480px) { /* stylelint-disable-line media-feature-range-notation */
   .item-grid {
@@ -630,7 +636,6 @@ body {
 
   .item-tile {
     min-height: 100px;
-    padding: 1.2rem 1rem;
   }
 
   .tx-bar {
@@ -738,6 +743,8 @@ html[data-direction="back"] {
 
 // ─── Cancel-edit button ───────────────────────────────────────────────────────
 .btn-cancel-edit {
+  min-height: 44px;
+  min-width: 44px;
   background: none;
   border: none;
   color: $color-danger;
@@ -774,7 +781,7 @@ html[data-direction="back"] {
 .all-event-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 1rem;
+  gap: 0 1rem;
   grid-column: 1 / -1;
   justify-content: flex-end;
 }
@@ -812,6 +819,11 @@ html[data-direction="back"] {
 }
 
 .all-event-link {
+  align-content: center;
+  background: none;
+  border: none;
+  cursor: pointer;
+  min-height: 44px;
   color: $color-secondary;
   font-size: 0.85rem;
   text-decoration: none;
@@ -823,6 +835,7 @@ html[data-direction="back"] {
 }
 
 .all-event-delete {
+  min-height: 44px;
   background: none;
   border: none;
   color: $color-danger;
@@ -833,6 +846,11 @@ html[data-direction="back"] {
   &:hover {
     text-decoration: underline;
   }
+}
+
+.new-event {
+  margin-top: 0.75rem;
+  text-decoration: none;
 }
 
 // ─── Error page ───────────────────────────────────────────────────────────────

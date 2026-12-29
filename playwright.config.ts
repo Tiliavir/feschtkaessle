@@ -4,7 +4,7 @@ const port = process.env.PW_PORT ? Number(process.env.PW_PORT) : 4173;
 const baseURL = `http://localhost:${port}`;
 
 export default defineConfig({
-  testDir: './tests/e2e',
+  testDir: './tests',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,

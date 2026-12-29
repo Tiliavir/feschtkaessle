@@ -12,12 +12,12 @@ The app is a **Multi-Page Application (MPA)** built with [Hugo](https://gohugo.i
 |---|---|---|
 | Cashier | `layouts/index.html` | Main cash register: item grid, transaction recording |
 | Create event | `layouts/partials/pages/create.html` | Start screen (cards: photo, template file, example, manual) → setup screen (name, items, liability). Manual = text field first (one item per line; unclear lines: correct or skip); the single-item form (name, price, colour) is collapsed on the setup screen |
-| Edit event | `layouts/edit/list.html` | Edit items of an existing event |
-| Settings | `layouts/settings/list.html` | Overview of active event, all events list |
+| Edit event | `layouts/partials/pages/edit.html` | Edit items of an existing event |
+| Settings | `layouts/partials/pages/settings.html` | Overview of active event, all events list |
 | Feedback | `layouts/partials/pages/feedback.html` | Guided feedback questions, sent to the shared endpoint that files a GitHub issue (see `docs/feedback.md`) |
-| Statistics | `layouts/stats/list.html` | Revenue, items sold, transaction chart |
-| Impressum | `layouts/impressum/list.html` | Legal notice |
-| Haftungsausschluss | `layouts/haftungsausschluss/list.html` | Liability disclaimer |
+| Statistics | `layouts/partials/pages/stats.html` | Revenue, items sold, transaction chart |
+| Impressum | `layouts/partials/pages/impressum.html` | Legal notice |
+| Haftungsausschluss | `layouts/partials/pages/haftungsausschluss.html` | Liability disclaimer |
 
 ### Shared TypeScript modules
 
@@ -29,6 +29,8 @@ The app is a **Multi-Page Application (MPA)** built with [Hugo](https://gohugo.i
 - **`assets/ts/shared/price-list.ts`** — Parser for pasted price lists (one item per line, last number = price; unclear lines are returned, not dropped). Exports `PriceList` namespace.
 - **`assets/ts/shared/vision.ts`** — Photo → price list via OpenRouter: connect with OAuth PKCE (no app registration; verifier + state in `sessionStorage`, callback `?code=&state=` on the calling page), key in `feschtkaessle_vision_v1` (`{ provider: "openrouter", apiKey }`; keys of the former direct providers are dropped on load), model `openrouter/free` (routes to a free model that takes images). Exports `Vision` namespace.
 - **`assets/ts/shared/sales.ts`** — Sales export (JSON, `type: "feschtkaessle-sales"`, version 1) for merging devices, merge (dedupe by transaction id; statistics group by name + price), CSV statement (`;`, decimal comma, UTF-8 BOM). Exports `Sales` namespace.
+- **`assets/ts/shared/cart.ts`** — The running sale in `feschtkaessle_cart_v1` (`{ eventId, cart, received }`), so it survives a reload. Exports `Cart` namespace.
+- **`assets/ts/shared/recovery.ts`** — Notice and download for unreadable stored data. Exports `Recovery` namespace.
 - **`assets/ts/shared/index.ts`** — Re-exports all shared modules.
 
 Each page app (e.g. `assets/ts/app.ts`, `assets/ts/create/create-app.ts`) imports from `./shared/index`.
@@ -36,7 +38,6 @@ Each page app (e.g. `assets/ts/app.ts`, `assets/ts/create/create-app.ts`) import
 ### Hugo partials
 
 - **`layouts/partials/head.html`** — Shared `<head>`: meta tags, `<base href>`, compiled CSS, optional view-transitions script.
-- **`layouts/partials/scripts-shared.html`** — Shared `<script>` tags for compiled JS.
 
 ### Installable app (PWA)
 
@@ -121,32 +122,6 @@ To run a specific test within a file:
 npm run compile && npx playwright test tests/e2e/cashier.spec.ts -g "test name"
 ```
 
-## Project Structure
-
-```
-/
-├── assets/ts/              # TypeScript source files
-│   ├── app.ts              # Cashier page app
-│   ├── create/create-app.ts
-│   ├── edit/edit-app.ts
-│   ├── settings/settings-app.ts
-│   ├── stats/stats-app.ts
-│   └── shared/
-│       ├── index.ts        # Re-exports all shared modules
-│       ├── models.ts       # Pure model factories + calculations
-│       ├── storage.ts      # localStorage read/write
-│       ├── item-editor.ts  # Item list of create + edit pages
-│       └── ui.ts           # DOM rendering helpers
-├── assets/scss/            # SCSS source files
-│   └── style.scss
-├── layouts/                # Hugo HTML templates
-├── content/                # Page content (Markdown frontmatter)
-├── public/                # Compiled Hugo output (gitignored)
-├── static/                # Static assets (gitignored: compiled CSS/JS)
-├── tests/e2e/             # Playwright E2E tests
-- `tests/scripts/run-playwright.js` - Playwright test runner
-```
-
 ## Code Style Guidelines
 
 ### TypeScript
@@ -207,6 +182,8 @@ npm run compile && npx playwright test tests/e2e/cashier.spec.ts -g "test name"
 ### Testing
 
 - E2E tests in `tests/e2e/` using Playwright
+- Unit tests for money, price list parser, merge and repo rules in `tests/unit/`, same runner, no browser
+- No `innerHTML`: build elements or use `replaceChildren` (checked by `tests/unit/repo.spec.ts`, as are the file paths in this document)
 - Test utilities in `tests/e2e/utils.ts`
 - Use `page.addInitScript()` to seed localStorage for tests
 - Use Playwright's `expect()` assertions

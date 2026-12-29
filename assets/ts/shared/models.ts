@@ -100,7 +100,8 @@ function roundCents(value: number): number {
 function parseAmount(text: string): number | null {
   const match = /^([-−]?)(\d+)(?:[.,](\d{0,2}))?$/.exec(text.replace('€', '').trim());
   if (!match) return null;
-  const value = Number(match[2]) + Number((match[3] ?? '').padEnd(2, '0')) / 100;
+  // One division of whole cents: 4 + 0.69 would be 4.6899999999999995.
+  const value = Number(match[2] + (match[3] ?? '').padEnd(2, '0')) / 100;
   return match[1] === '' ? value : -value;
 }
 

@@ -30,6 +30,13 @@ const SettingsApp = (() => {
     if (closeBtn) closeBtn.disabled = !active;
   }
 
+  function openEvent(event: FestEvent): void {
+    const opened = UI.trySave(() => {
+      state = Storage.openEvent(event.id);
+    });
+    if (opened) location.href = document.baseURI;
+  }
+
   function deleteEvent(event: FestEvent): void {
     if (!confirm(`Veranstaltung "${event.name}" wirklich löschen?`)) return;
     const deleted = UI.trySave(() => {
@@ -43,10 +50,8 @@ const SettingsApp = (() => {
   function renderAllEvents(): void {
     const container = document.getElementById('all-events-list');
     if (!container) return;
-    container.innerHTML = '';
-
     if (state.events.length === 0) {
-      container.innerHTML = '<p class="empty-hint">Keine Veranstaltungen vorhanden.</p>';
+      container.replaceChildren(UI.emptyHint('Keine Veranstaltungen vorhanden.'));
       return;
     }
 
@@ -54,6 +59,7 @@ const SettingsApp = (() => {
       return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     });
 
+    container.replaceChildren();
     sorted.forEach((event) => {
       const totals = Models.calculateEventTotals(event);
       const isActive = event.id === state.activeEventId;
@@ -101,6 +107,14 @@ const SettingsApp = (() => {
       deleteBtn.textContent = 'Löschen';
       deleteBtn.addEventListener('click', () => deleteEvent(event));
 
+      if (!isActive) {
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'all-event-link all-event-open';
+        openBtn.textContent = event.closed ? 'Wieder öffnen' : 'Zur Kasse';
+        openBtn.addEventListener('click', () => openEvent(event));
+        actionsDiv.appendChild(openBtn);
+      }
       actionsDiv.appendChild(editLink);
       actionsDiv.appendChild(statsLink);
       actionsDiv.appendChild(templateLink);
