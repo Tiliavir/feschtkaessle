@@ -17,17 +17,17 @@ interface ItemEditor {
   stopEditing(): void;
 }
 
+function parsePrice(text: string): number | null {
+  const price = Models.parseAmount(text);
+  if (price === null) alert('Bitte Preis als Zahl eingeben, z. B. 2,50 oder -2.');
+  return price;
+}
+
 function bindItemEditor(store: ItemStore): ItemEditor {
   let editingItemId: string | null = null;
 
   function render(): void {
     UI.renderSetupItems(store.getItems(), editingItemId);
-  }
-
-  function parsePrice(text: string): number | null {
-    const price = Models.parseAmount(text);
-    if (price === null) alert('Bitte Preis als Zahl eingeben, z. B. 2,50 oder -2.');
-    return price;
   }
 
   function stopEditing(): void {
