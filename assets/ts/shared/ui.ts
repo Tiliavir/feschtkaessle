@@ -1,8 +1,23 @@
 import type { Event, Item } from './models';
+import { StorageError } from './storage';
 
 // ─── Format helpers ──────────────────────────────────────────────────
 function formatCurrency(value: number): string {
   return `${value.toFixed(2).replace('.', ',')} €`;
+}
+
+// Runs a change that is saved. If saving fails, the user is told and the result is false:
+// the caller must then keep what was entered.
+function trySave(change: () => void): boolean {
+  try {
+    change();
+    return true;
+  } catch (e) {
+    if (!(e instanceof StorageError)) throw e;
+    console.error('Not saved:', e);
+    alert(`Nicht gespeichert! ${e.message}`);
+    return false;
+  }
 }
 
 function formatDate(isoString: string): string {
@@ -54,9 +69,9 @@ function renderSetupItems(items: Item[], editingItemId: string | null, container
         '<input type="text" class="text-input edit-name" value="' +
         escapeAttr(item.name) +
         '" aria-label="Artikelname" autocomplete="off">' +
-        '<input type="number" class="text-input edit-price" value="' +
-        escapeAttr(String(item.price)) +
-        '" step="0.01" aria-label="Preis">' +
+        '<input type="text" class="text-input edit-price" value="' +
+        escapeAttr(item.price.toFixed(2).replace('.', ',')) +
+        '" aria-label="Preis" autocomplete="off">' +
         '<input type="color" class="color-input edit-color" value="' +
         escapeAttr(item.color) +
         '" aria-label="Farbe">' +
@@ -138,14 +153,15 @@ function renderItemGrid(items: Item[], cart: Record<string, number>): void {
 }
 
 // ─── Transaction bar ─────────────────────────────────────────────────
-function renderTransactionBar(total: number, _received: number, change: number): void {
+// `change` null: the received amount is no valid number.
+function renderTransactionBar(total: number, change: number | null): void {
   const totalEl = document.getElementById('tx-total');
   if (totalEl) totalEl.textContent = formatCurrency(total);
 
   const changeEl = document.getElementById('tx-change');
   if (changeEl) {
-    changeEl.textContent = formatCurrency(change);
-    changeEl.classList.toggle('tx-change-negative', change < 0);
+    changeEl.textContent = change === null ? 'Betrag prüfen' : formatCurrency(change);
+    changeEl.classList.toggle('tx-change-negative', change === null || change < 0);
   }
 }
 
@@ -164,7 +180,7 @@ function readItemEditRow(container: HTMLElement, id: string): ItemEditValues | n
   const colorInput = row.querySelector('.edit-color') as HTMLInputElement | null;
   return {
     name: nameInput ? nameInput.value.trim() : '',
-    price: priceInput ? priceInput.value : '0',
+    price: priceInput ? priceInput.value : '',
     color: colorInput ? colorInput.value : '#cccccc',
   };
 }
@@ -335,6 +351,7 @@ async function shareOrDownloadFile(fileName: string, type: string, content: stri
 }
 
 export const UI = {
+  trySave,
   downloadFile,
   shareOrDownloadFile,
   formatCurrency,

@@ -19,8 +19,6 @@ interface Event {
   items: Item[];
   transactions: Transaction[];
   closed: boolean;
-  // Items sold on other devices that don't match an own item (name + price), for statistics only.
-  importedItems: Item[];
   // Names of other devices whose sales were merged into this event, by device id.
   devices: Record<string, string>;
 }
@@ -32,11 +30,20 @@ interface Item {
   color: string;
 }
 
+// Name and price are copied from the item at the time of sale, so later changes to the
+// price list (new price, removed item) don't alter past sales.
+interface TransactionLine {
+  itemId: string;
+  quantity: number;
+  name: string;
+  price: number;
+}
+
 interface Transaction {
   id: string;
   deviceId: string;
   timestamp: string;
-  items: { itemId: string; quantity: number }[];
+  items: TransactionLine[];
   total: number;
   received: number;
   change: number;
@@ -51,24 +58,22 @@ function createEvent(name: string): Event {
     items: [],
     transactions: [],
     closed: false,
-    importedItems: [],
     devices: {},
   };
 }
 
-function createItem(name: string, price: number | string, color: string): Item {
-  const parsedPrice = safeParseFloat(price);
+function createItem(name: string, price: number, color: string): Item {
   return {
     id: generateId(),
     name: String(name).trim(),
-    price: parsedPrice,
+    price,
     color: String(color).trim(),
   };
 }
 
 function createTransaction(
   deviceId: string,
-  items: { itemId: string; quantity: number }[],
+  items: TransactionLine[],
   total: number,
   received: number,
   change: number,
@@ -85,9 +90,18 @@ function createTransaction(
 }
 
 // ─── Pure calculation functions ───────────────────────────────────────
-function safeParseFloat(value: string | number): number {
-  const parsed = Number.parseFloat(String(value));
-  return Number.isNaN(parsed) ? 0 : parsed;
+function roundCents(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+// Amount as typed: comma or dot as decimal separator, optional minus and €. Anything else,
+// also thousands separators, is null: a wrong guess would be a wrong amount of money.
+// Not `type="number"`: depending on the browser language that drops the comma (12,50 → 1250).
+function parseAmount(text: string): number | null {
+  const match = /^([-−]?)(\d+)(?:[.,](\d{0,2}))?$/.exec(text.replace('€', '').trim());
+  if (!match) return null;
+  const value = Number(match[2]) + Number((match[3] ?? '').padEnd(2, '0')) / 100;
+  return match[1] === '' ? value : -value;
 }
 
 function calculateTotal(cart: Record<string, number>, itemsMap: Record<string, Item>): number {
@@ -99,15 +113,20 @@ function calculateTotal(cart: Record<string, number>, itemsMap: Record<string, I
       total += item.price * quantity;
     }
   }
-  // Round to 2 decimal places to avoid floating point issues
-  return Math.round(total * 100) / 100;
+  return roundCents(total);
 }
 
-function calculateChange(total: number, received: number | string): number {
-  const r = safeParseFloat(received);
-  if (r < 0) return 0;
-  const change = r - total;
-  return change < 0 ? 0 : Math.round(change * 100) / 100;
+// Negative: amount still missing. Nothing received yet counts as 0, not as missing.
+// A negative total (returned deposit) is paid out, whether or not something was received.
+function calculateChange(total: number, received: number): number {
+  if (received === 0 && total >= 0) return 0;
+  return roundCents(received - total);
+}
+
+function createLines(cart: Record<string, number>, items: Item[]): TransactionLine[] {
+  return items
+    .filter((item) => cart[item.id] > 0)
+    .map((item) => ({ itemId: item.id, quantity: cart[item.id], name: item.name, price: item.price }));
 }
 
 function buildItemsMap(items: Item[]): Record<string, Item> {
@@ -129,33 +148,32 @@ function calculateEventTotals(event: Event): EventTotals {
     totalRevenue += tx.total;
   }
   return {
-    revenue: Math.round(totalRevenue * 100) / 100,
+    revenue: roundCents(totalRevenue),
     transactionCount: event.transactions.length,
   };
 }
 
 interface ItemSoldInfo {
   name: string;
+  price: number;
   quantity: number;
   revenue: number;
 }
 
-function calculateItemsSold(event: Event): Record<string, ItemSoldInfo> {
-  const sold: Record<string, ItemSoldInfo> = {};
-  const itemsMap = buildItemsMap([...event.items, ...event.importedItems]);
+// One entry per name and price: item ids differ between devices, and an item whose price
+// changed during the event was sold at both prices. Most sold first.
+function calculateItemsSold(event: Event): ItemSoldInfo[] {
+  const sold = new Map<string, ItemSoldInfo>();
   for (const tx of event.transactions) {
-    for (const txItem of tx.items) {
-      const item = itemsMap[txItem.itemId];
-      if (!item) continue;
-      if (!sold[txItem.itemId]) {
-        sold[txItem.itemId] = { name: item.name, quantity: 0, revenue: 0 };
-      }
-      sold[txItem.itemId].quantity += txItem.quantity;
-      sold[txItem.itemId].revenue =
-        Math.round((sold[txItem.itemId].revenue + item.price * txItem.quantity) * 100) / 100;
+    for (const line of tx.items) {
+      const key = `${line.name.trim().toLowerCase()}|${line.price}`;
+      const entry = sold.get(key) ?? { name: line.name, price: line.price, quantity: 0, revenue: 0 };
+      entry.quantity += line.quantity;
+      entry.revenue = roundCents(entry.revenue + line.price * line.quantity);
+      sold.set(key, entry);
     }
   }
-  return sold;
+  return [...sold.values()].sort((a, b) => b.quantity - a.quantity);
 }
 
 interface DeviceTotals {
@@ -169,7 +187,7 @@ function calculateDeviceTotals(event: Event): DeviceTotals[] {
   const totals: Record<string, DeviceTotals> = {};
   for (const tx of event.transactions) {
     const entry = totals[tx.deviceId] ?? { deviceId: tx.deviceId, revenue: 0, transactionCount: 0 };
-    entry.revenue = Math.round((entry.revenue + tx.total) * 100) / 100;
+    entry.revenue = roundCents(entry.revenue + tx.total);
     entry.transactionCount += 1;
     totals[tx.deviceId] = entry;
   }
@@ -191,7 +209,9 @@ export const Models = {
   createEvent,
   createItem,
   createTransaction,
-  safeParseFloat,
+  createLines,
+  parseAmount,
+  roundCents,
   calculateTotal,
   calculateChange,
   buildItemsMap,
@@ -201,4 +221,4 @@ export const Models = {
   moveItem,
 };
 
-export type { DeviceTotals, Event, EventTotals, Item, ItemSoldInfo, Transaction };
+export type { DeviceTotals, Event, EventTotals, Item, ItemSoldInfo, Transaction, TransactionLine };

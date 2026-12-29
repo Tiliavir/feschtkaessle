@@ -1,5 +1,15 @@
 import type { EventConfig, Item, RejectedLine } from '../shared/index';
-import { EventConfigs, ItemEditor, Models, PriceList, Storage, UI, Vision, VisionError } from '../shared/index';
+import {
+  EventConfigs,
+  ItemEditor,
+  Models,
+  PriceList,
+  Recovery,
+  Storage,
+  UI,
+  Vision,
+  VisionError,
+} from '../shared/index';
 
 // ─── Create Page ──────────────────────────────────────────────────────────────
 // Start screen (how to start: photo, template, example, manual) → setup screen (review, start).
@@ -29,10 +39,13 @@ const CreateApp = (() => {
       getItems: () => pendingItems,
       setItems: (items) => {
         pendingItems = items;
+        return true;
       },
     });
     editor.render();
     bindEvents();
+    Storage.loadState();
+    Recovery.bind();
     updateStartButton();
     if (applyConfigFromHash()) return;
     showScreen('start');
@@ -145,10 +158,9 @@ const CreateApp = (() => {
         alert('Bitte den Haftungsausschluss akzeptieren.');
         return;
       }
-      const currentState = Storage.loadState();
       const event = Models.createEvent(name);
       event.items = pendingItems.slice();
-      Storage.addEvent(currentState, event);
+      if (!UI.trySave(() => Storage.addEvent(event))) return;
       void Storage.requestPersistence().finally(() => {
         location.href = document.baseURI;
       });

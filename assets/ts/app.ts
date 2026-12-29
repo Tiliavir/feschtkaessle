@@ -1,8 +1,9 @@
+import type { AppState } from './shared/index';
 import { Install, Models, Storage, UI } from './shared/index';
 
 // ─── App State ────────────────────────────────────────────────────────────────
 const App = (() => {
-  let state = Storage.loadState();
+  let state: AppState;
   // cart: { itemId: quantity }
   let cart: Record<string, number> = {};
 
@@ -20,6 +21,31 @@ const App = (() => {
     updateTransactionBar();
     bindEvents();
     Install.bind();
+    Storage.onExternalChange(reload);
+  }
+
+  // Another tab changed the data: take over the price list, keep the running sale.
+  function reload(): void {
+    state = Storage.loadState();
+    const active = Storage.getActiveEvent(state);
+    if (!active) {
+      location.replace(new URL('create/', document.baseURI).href);
+      return;
+    }
+    UI.setText('cashier-event-name', active.name);
+    const itemIds = new Set(active.items.map((item) => item.id));
+    cart = Object.fromEntries(Object.entries(cart).filter(([id]) => itemIds.has(id)));
+    UI.renderItemGrid(active.items, cart);
+    updateTransactionBar();
+  }
+
+  // Empty counts as 0; null if the text is no valid amount.
+  function readReceived(): number | null {
+    const input = document.getElementById('tx-received') as HTMLInputElement | null;
+    const text = input ? input.value.trim() : '';
+    if (text === '') return 0;
+    const amount = Models.parseAmount(text);
+    return amount === null || amount < 0 ? null : amount;
   }
 
   // ─── Transaction bar update ───────────────────────────────────────────────
@@ -28,12 +54,8 @@ const App = (() => {
     if (!active) return;
     const itemsMap = Models.buildItemsMap(active.items);
     const total = Models.calculateTotal(cart, itemsMap);
-    const receivedInput = document.getElementById('tx-received') as HTMLInputElement;
-    const received = receivedInput ? Models.safeParseFloat(receivedInput.value) : 0;
-    const safeReceived = Math.max(received, 0);
-    // Show negative change when underpaid; keep 0 when no amount entered yet
-    const displayChange = safeReceived > 0 ? Math.round((safeReceived - total) * 100) / 100 : 0;
-    UI.renderTransactionBar(total, safeReceived, displayChange);
+    const received = readReceived();
+    UI.renderTransactionBar(total, received === null ? null : Models.calculateChange(total, received));
   }
 
   // ─── Bind events ──────────────────────────────────────────────────────────
@@ -93,23 +115,21 @@ const App = (() => {
 
       const itemsMap = Models.buildItemsMap(active.items);
       const total = Models.calculateTotal(cart, itemsMap);
-      const receivedInput = document.getElementById('tx-received') as HTMLInputElement;
-      const received = receivedInput ? Models.safeParseFloat(receivedInput.value) : 0;
-      const safeReceived = Math.max(received, 0);
-
-      const change = Models.calculateChange(total, safeReceived);
-
-      const txItems: { itemId: string; quantity: number }[] = [];
-      for (const itemId in cart) {
-        if (cart[itemId] > 0) {
-          txItems.push({ itemId: itemId, quantity: cart[itemId] });
-        }
+      const received = readReceived();
+      if (received === null) {
+        alert('Der erhaltene Betrag ist keine gültige Zahl. Bitte z. B. 12,50 eingeben.');
+        return;
       }
-
-      const tx = Models.createTransaction(state.deviceId, txItems, total, safeReceived, change);
-      state = Storage.addTransaction(state, active.id, tx);
+      const change = Math.max(Models.calculateChange(total, received), 0);
+      const lines = Models.createLines(cart, active.items);
+      const tx = Models.createTransaction(state.deviceId, lines, total, received, change);
+      const saved = UI.trySave(() => {
+        state = Storage.addTransaction(active.id, tx);
+      });
+      if (!saved) return;
 
       cart = {};
+      const receivedInput = document.getElementById('tx-received') as HTMLInputElement | null;
       if (receivedInput) receivedInput.value = '';
       const updatedActive = Storage.getActiveEvent(state);
       if (updatedActive) UI.renderItemGrid(updatedActive.items, cart);

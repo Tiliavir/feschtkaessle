@@ -1,4 +1,4 @@
-import type { Event, Item, Transaction } from './models';
+import type { Event, Item, Transaction, TransactionLine } from './models';
 import { Models } from './models';
 import type { AppState } from './storage';
 
@@ -13,12 +13,16 @@ interface SalesExport {
   version: typeof EXPORT_VERSION;
   exportedAt: string;
   event: { id: string; name: string; createdAt: string };
-  // All items the transactions refer to (own and previously imported).
+  // All items the transactions refer to. Versions up to 2.3.0 look up name and price here.
   items: Item[];
   // Device id → name, for every device with transactions in this export.
   devices: Record<string, string>;
-  transactions: Transaction[];
+  transactions: SalesTransaction[];
 }
+
+// Exports of versions up to 2.3.0 have lines without name and price.
+type SalesLine = Pick<TransactionLine, 'itemId' | 'quantity'> & Partial<TransactionLine>;
+type SalesTransaction = Omit<Transaction, 'items'> & { items: SalesLine[] };
 
 interface MergeResult {
   event: Event;
@@ -31,6 +35,17 @@ function deviceLabel(state: AppState, event: Event, deviceId: string): string {
   return event.devices[deviceId] || `Gerät ${deviceId.slice(0, 4)}`;
 }
 
+// The event's items plus those sold but no longer in the price list.
+function referencedItems(event: Event): Item[] {
+  const items = new Map(event.items.map((item) => [item.id, item]));
+  for (const line of event.transactions.flatMap((tx) => tx.items)) {
+    if (!items.has(line.itemId)) {
+      items.set(line.itemId, { id: line.itemId, name: line.name, price: line.price, color: '#cccccc' });
+    }
+  }
+  return [...items.values()];
+}
+
 function buildExport(state: AppState, event: Event): SalesExport {
   const devices: Record<string, string> = {};
   for (const tx of event.transactions) {
@@ -41,7 +56,7 @@ function buildExport(state: AppState, event: Event): SalesExport {
     version: EXPORT_VERSION,
     exportedAt: new Date().toISOString(),
     event: { id: event.id, name: event.name, createdAt: event.createdAt },
-    items: [...event.items, ...event.importedItems],
+    items: referencedItems(event),
     devices,
     transactions: event.transactions,
   };
@@ -66,11 +81,17 @@ function isItem(value: unknown): value is Item {
   );
 }
 
-function isTxLine(value: unknown): value is { itemId: string; quantity: number } {
-  return isRecord(value) && typeof value.itemId === 'string' && Number.isInteger(value.quantity);
+function isTxLine(value: unknown): value is SalesLine {
+  return (
+    isRecord(value) &&
+    typeof value.itemId === 'string' &&
+    Number.isInteger(value.quantity) &&
+    (value.name === undefined || typeof value.name === 'string') &&
+    (value.price === undefined || isFiniteNumber(value.price))
+  );
 }
 
-function isTransaction(value: unknown): value is Transaction {
+function isTransaction(value: unknown): value is SalesTransaction {
   return (
     isRecord(value) &&
     typeof value.id === 'string' &&
@@ -102,41 +123,18 @@ function parseExport(raw: unknown): SalesExport | null {
 }
 
 // ─── Merge ────────────────────────────────────────────────────────────────────
-function itemKey(item: Item): string {
-  return `${item.name.trim().toLowerCase()}|${item.price}`;
-}
-
-// Items are created per device (new ids from the share link), so they are matched by
-// name and price. Unmatched items are kept as importedItems for the statistics.
-function mapItems(event: Event, foreign: Item[]): { idMap: Record<string, string>; importedItems: Item[] } {
-  const known: Record<string, string> = {};
-  for (const item of [...event.items, ...event.importedItems]) {
-    known[item.id] = item.id;
-    known[itemKey(item)] ??= item.id;
-  }
-  const idMap: Record<string, string> = {};
-  const importedItems = event.importedItems.slice();
-  for (const item of foreign) {
-    const match = known[item.id] ?? known[itemKey(item)];
-    if (match) {
-      idMap[item.id] = match;
-      continue;
-    }
-    importedItems.push(item);
-    known[item.id] = item.id;
-    known[itemKey(item)] = item.id;
-    idMap[item.id] = item.id;
-  }
-  return { idMap, importedItems };
-}
-
 function merge(state: AppState, event: Event, data: SalesExport): MergeResult {
   const existing = new Set(event.transactions.map((tx) => tx.id));
   const fresh = data.transactions.filter((tx) => !existing.has(tx.id));
-  const { idMap, importedItems } = mapItems(event, data.items);
-  const transactions = fresh.map((tx) => ({
+  const itemsMap = Models.buildItemsMap(data.items);
+  const transactions: Transaction[] = fresh.map((tx) => ({
     ...tx,
-    items: tx.items.map((line) => ({ itemId: idMap[line.itemId], quantity: line.quantity })),
+    items: tx.items.map((line) => ({
+      itemId: line.itemId,
+      quantity: line.quantity,
+      name: line.name ?? itemsMap[line.itemId].name,
+      price: line.price ?? itemsMap[line.itemId].price,
+    })),
   }));
   const devices = { ...event.devices };
   for (const [deviceId, name] of Object.entries(data.devices)) {
@@ -144,7 +142,6 @@ function merge(state: AppState, event: Event, data: SalesExport): MergeResult {
   }
   const merged: Event = {
     ...event,
-    importedItems,
     devices,
     transactions: [...event.transactions, ...transactions].sort((a, b) => a.timestamp.localeCompare(b.timestamp)),
   };
@@ -164,17 +161,15 @@ function csvRow(cells: (string | number)[]): string {
 }
 
 function buildCsv(state: AppState, event: Event): string {
-  const itemsMap = Models.buildItemsMap([...event.items, ...event.importedItems]);
-  const sold = Models.calculateItemsSold(event);
   const totals = Models.calculateEventTotals(event);
   const rows = [
     csvRow(['Veranstaltung', event.name]),
     csvRow(['Datum', event.createdAt.slice(0, 10)]),
     '',
     csvRow(['Artikel', 'Preis', 'Anzahl', 'Umsatz']),
-    ...Object.entries(sold)
-      .sort(([, a], [, b]) => b.quantity - a.quantity)
-      .map(([itemId, info]) => csvRow([info.name, itemsMap[itemId].price, String(info.quantity), info.revenue])),
+    ...Models.calculateItemsSold(event).map((sold) =>
+      csvRow([sold.name, sold.price, String(sold.quantity), sold.revenue]),
+    ),
     '',
     csvRow(['Gerät', 'Transaktionen', 'Umsatz']),
     ...Models.calculateDeviceTotals(event).map((d) =>

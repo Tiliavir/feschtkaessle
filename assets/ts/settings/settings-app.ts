@@ -1,9 +1,9 @@
-import type { PersistenceStatus } from '../shared/index';
-import { EventConfigs, Install, Models, Storage, UI, Vision, VisionError } from '../shared/index';
+import type { AppState, Event as FestEvent, PersistenceStatus } from '../shared/index';
+import { EventConfigs, Install, Models, Recovery, Storage, UI, Vision, VisionError } from '../shared/index';
 
 // ─── Settings Page ────────────────────────────────────────────────────────────
 const SettingsApp = (() => {
-  let state = Storage.loadState();
+  let state: AppState;
 
   function init(): void {
     state = Storage.loadState();
@@ -11,6 +11,12 @@ const SettingsApp = (() => {
     renderAllEvents();
     bindEvents();
     Install.bind();
+    Recovery.bind();
+    Storage.onExternalChange(() => {
+      state = Storage.loadState();
+      renderActiveEvent();
+      renderAllEvents();
+    });
     void Storage.getPersistenceStatus().then(renderPersistence);
   }
 
@@ -22,6 +28,16 @@ const SettingsApp = (() => {
     UI.setText('settings-tx-count', String(totals.transactionCount));
     const closeBtn = document.getElementById('btn-close-event') as HTMLButtonElement | null;
     if (closeBtn) closeBtn.disabled = !active;
+  }
+
+  function deleteEvent(event: FestEvent): void {
+    if (!confirm(`Veranstaltung "${event.name}" wirklich löschen?`)) return;
+    const deleted = UI.trySave(() => {
+      state = Storage.deleteEvent(event.id);
+    });
+    if (!deleted) return;
+    renderActiveEvent();
+    renderAllEvents();
   }
 
   function renderAllEvents(): void {
@@ -83,18 +99,7 @@ const SettingsApp = (() => {
       const deleteBtn = document.createElement('button');
       deleteBtn.className = 'all-event-delete';
       deleteBtn.textContent = 'Löschen';
-      deleteBtn.addEventListener(
-        'click',
-        (() => {
-          const ev = event;
-          return () => {
-            if (!confirm(`Veranstaltung "${ev.name}" wirklich löschen?`)) return;
-            state = Storage.deleteEvent(state, ev.id);
-            renderActiveEvent();
-            renderAllEvents();
-          };
-        })(),
-      );
+      deleteBtn.addEventListener('click', () => deleteEvent(event));
 
       actionsDiv.appendChild(editLink);
       actionsDiv.appendChild(statsLink);
@@ -165,7 +170,9 @@ const SettingsApp = (() => {
     if (deviceInput) {
       deviceInput.value = state.deviceName;
       deviceInput.addEventListener('change', () => {
-        state = Storage.setDeviceName(state, deviceInput.value);
+        UI.trySave(() => {
+          state = Storage.setDeviceName(deviceInput.value);
+        });
       });
     }
 
@@ -182,7 +189,10 @@ const SettingsApp = (() => {
       const active = Storage.getActiveEvent(state);
       if (!active) return;
       if (!confirm(`Veranstaltung "${active.name}" wirklich beenden?`)) return;
-      state = Storage.closeEvent(state, active.id);
+      const closed = UI.trySave(() => {
+        state = Storage.closeEvent(active.id);
+      });
+      if (!closed) return;
       renderActiveEvent();
       renderAllEvents();
       const notice = document.getElementById('close-notice');

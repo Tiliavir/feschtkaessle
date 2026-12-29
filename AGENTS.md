@@ -28,7 +28,7 @@ The app is a **Multi-Page Application (MPA)** built with [Hugo](https://gohugo.i
 - **`assets/ts/shared/config.ts`** — Shareable event config `{ name, items }`: validation, JSON file export/import, share link `create/#cfg=<base64url JSON>` (also used for "Als Vorlage"). Exports `EventConfigs` namespace.
 - **`assets/ts/shared/price-list.ts`** — Parser for pasted price lists (one item per line, last number = price; unclear lines are returned, not dropped). Exports `PriceList` namespace.
 - **`assets/ts/shared/vision.ts`** — Photo → price list via OpenRouter: connect with OAuth PKCE (no app registration; verifier + state in `sessionStorage`, callback `?code=&state=` on the calling page), key in `feschtkaessle_vision_v1` (`{ provider: "openrouter", apiKey }`; keys of the former direct providers are dropped on load), model `openrouter/free` (routes to a free model that takes images). Exports `Vision` namespace.
-- **`assets/ts/shared/sales.ts`** — Sales export (JSON, `type: "feschtkaessle-sales"`, version 1) for merging devices, merge (dedupe by transaction id, items matched by name + price), CSV statement (`;`, decimal comma, UTF-8 BOM). Exports `Sales` namespace.
+- **`assets/ts/shared/sales.ts`** — Sales export (JSON, `type: "feschtkaessle-sales"`, version 1) for merging devices, merge (dedupe by transaction id; statistics group by name + price), CSV statement (`;`, decimal comma, UTF-8 BOM). Exports `Sales` namespace.
 - **`assets/ts/shared/index.ts`** — Re-exports all shared modules.
 
 Each page app (e.g. `assets/ts/app.ts`, `assets/ts/create/create-app.ts`) imports from `./shared/index`.
@@ -61,14 +61,13 @@ Single key `feschtkaessle_app_v1` storing:
           "id": "uuid",
           "deviceId": "uuid",
           "timestamp": "ISO8601",
-          "items": [{ "itemId": "uuid", "quantity": 1 }],
+          "items": [{ "itemId": "uuid", "quantity": 1, "name": "string", "price": 2.5 }],
           "total": 2.5,
           "received": 5.0,
           "change": 2.5
         }
       ],
       "closed": false,
-      "importedItems": [],
       "devices": { "uuid": "Kasse Grill" }
     }
   ],
@@ -79,10 +78,12 @@ Single key `feschtkaessle_app_v1` storing:
 ```
 
 - `deviceId` identifies this device's transactions when sales of several devices are merged; `deviceName` is its label in the statement.
-- `importedItems`: items from merged sales that match no own item (name + price); used for statistics only, not shown at the cashier.
+- Transaction lines carry the item's `name` and `price` at the time of sale; statistics use only these, so price changes and removed items don't alter past sales.
 - `devices`: names of other devices whose sales were merged.
 - Reset all app data (browser console): `localStorage.removeItem('feschtkaessle_app_v1'); location.reload();`
-- `Storage.loadState()` moves data from the legacy key `kassierer_app_v1` (≤ 0.x) and migrates older data (adds ids, `deviceId`, empty `importedItems`/`devices`) and saves it once, so transaction ids stay stable.
+- `Storage.loadState()` moves data from the legacy key `kassierer_app_v1` (≤ 0.x) and migrates older data (adds ids, `deviceId`, `devices`, name and price per line; drops `importedItems`) and saves it once, so transaction ids stay stable.
+- Every change goes through `Storage.update` (read, change, save in one synchronous step), never from a state the page loaded earlier: a second tab may have saved in between. Failed saves throw `StorageError`; pages wrap changes in `UI.trySave`, which tells the user, and keep the input.
+- Unreadable data is moved to `feschtkaessle_app_v1_unreadable_<timestamp>` and offered for download (`shared/recovery.ts`, start screen and settings).
 
 ## Build Commands
 
