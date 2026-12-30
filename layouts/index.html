@@ -21,12 +21,12 @@
         <button id="btn-cancel-tx" class="btn-discard" type="button">Leeren</button>
         <span id="tx-total" class="tx-total">0,00 €</span>
       </div>
-      <div class="tx-notes" role="group" aria-label="Erhaltener Betrag">
+      <fieldset class="tx-notes" aria-label="Erhaltener Betrag">
         <button id="btn-exact" class="btn-note" type="button">Passend</button>
         {{- range slice 5 10 20 50 }}
         <button class="btn-note" type="button" data-note="{{ . }}" aria-label="{{ . }} € dazu">{{ . }}</button>
         {{- end }}
-      </div>
+      </fieldset>
       <div class="tx-row">
         <label for="tx-received" class="tx-label">Erhalten</label>
         <input

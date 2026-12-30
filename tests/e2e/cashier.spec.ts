@@ -220,6 +220,7 @@ test('tablets show the receipt beside the tiles, phones do not', async ({ page }
 });
 
 for (const [width, height] of [
+  [320, 568],
   [360, 640],
   [390, 780],
   [667, 375],
@@ -235,6 +236,17 @@ for (const [width, height] of [
       await expect(page.locator(selector).first(), selector).toBeInViewport({ ratio: 1 });
     }
     await expect(page.locator('.item-tile').first()).toBeInViewport({ ratio: 1 });
+    // Nothing runs out of its box, also with a three-digit total.
+    await page.click('#btn-clear-received');
+    await add(page, 'Bier').evaluate((button: HTMLElement) => {
+      for (let i = 0; i < 50; i++) button.click();
+    });
+    const tooWide = await page
+      .locator('.tx-bar, .tx-bar button')
+      .evaluateAll((elements) =>
+        elements.filter((element) => element.scrollWidth > element.clientWidth).map((element) => element.textContent),
+      );
+    expect(tooWide).toEqual([]);
   });
 }
 

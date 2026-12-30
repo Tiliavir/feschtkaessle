@@ -621,10 +621,11 @@ textarea {
 .tx-total {
   color: $color-heading;
   flex: 1;
-  font-size: 2rem;
+  font-size: clamp(1.5rem, 7.5vw, 2rem);
   font-weight: 800;
   line-height: 1.1;
   text-align: right;
+  white-space: nowrap;
 }
 
 .btn-discard {
@@ -637,14 +638,16 @@ textarea {
   font-weight: 600;
   min-height: 44px;
   min-width: 44px;
-  padding: 0 0.5rem;
+  padding: 0 0.25rem;
   text-decoration: underline;
 }
 
 .tx-notes {
+  border: 0;
+  min-width: 0;
   display: grid;
   gap: 0.4rem;
-  grid-template-columns: 1.6fr repeat(4, 1fr);
+  grid-template-columns: auto repeat(4, minmax(44px, 1fr));
 }
 
 .btn-note {
@@ -658,6 +661,7 @@ textarea {
   font-weight: 700;
   min-height: 46px;
   min-width: 44px;
+  padding: 0 0.4rem;
   touch-action: manipulation;
 
   &:active {
@@ -735,9 +739,29 @@ textarea {
     border-left: 1px solid $color-border;
     border-top: 0;
     box-shadow: none;
-    justify-content: flex-end;
+    justify-content: safe flex-end; // safe: if it is too tall, the top stays reachable
     overflow-y: auto;
-    width: clamp(280px, 38%, 380px);
+    width: clamp(320px, 38%, 380px);
+  }
+
+  .tx-total {
+    font-size: 1.75rem;
+  }
+}
+
+// Phones in landscape: every pixel of height counts.
+@media (max-height: 420px) and (orientation: landscape) { /* stylelint-disable-line media-feature-range-notation */
+  .cashier-header {
+    padding-block: 0.15rem;
+  }
+
+  .tx-bar {
+    gap: 0.25rem;
+    padding: 0.25rem 0.75rem 0.5rem;
+  }
+
+  .btn-finish {
+    min-height: 56px;
   }
 }
 
