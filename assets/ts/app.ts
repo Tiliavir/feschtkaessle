@@ -62,6 +62,22 @@ const App = (() => {
     return amount === null || amount < 0 ? null : amount;
   }
 
+  function changeReceived(text: string): void {
+    setReceivedText(text);
+    update();
+  }
+
+  // Notes add up: 20 and 5 are 25. Text that is no amount is replaced.
+  function addNote(value: number): void {
+    changeReceived(UI.formatAmount(Models.roundCents((readReceived() ?? 0) + value)));
+  }
+
+  function receiveExactly(): void {
+    const active = Storage.getActiveEvent(state);
+    const total = active ? currentTotal(active) : 0;
+    changeReceived(total > 0 ? UI.formatAmount(total) : '');
+  }
+
   // ─── Display ───────────────────────────────────────────────────────────────
   function currentTotal(event: FestEvent): number {
     return Models.calculateTotal(cart, Models.buildItemsMap(event.items));
@@ -74,8 +90,13 @@ const App = (() => {
     UI.renderQuantities(cart);
     const total = currentTotal(active);
     const received = readReceived();
-    UI.renderTransactionBar(total, received === null ? null : Models.calculateChange(total, received));
-    Cart.save({ eventId: active.id, cart, received: receivedInput()?.value ?? '' });
+    const receivedText = receivedInput()?.value.trim() ?? '';
+    // A negative total (returned deposit) is paid out without receiving anything.
+    const nothingYet = receivedText === '' && total >= 0;
+    if (received === null) UI.renderTransactionBar(total, 'invalid');
+    else UI.renderTransactionBar(total, nothingYet ? 'empty' : Models.calculateChange(total, received));
+    UI.renderReceipt(Models.createLines(cart, active.items));
+    Cart.save({ eventId: active.id, cart, received: receivedText });
   }
 
   function renderLastSale(): void {
@@ -153,6 +174,11 @@ const App = (() => {
     });
     UI.on('btn-cancel-tx', 'click', clearSale);
     UI.on('tx-received', 'input', update);
+    UI.on('btn-exact', 'click', receiveExactly);
+    UI.on('btn-clear-received', 'click', () => changeReceived(''));
+    document.querySelectorAll<HTMLElement>('[data-note]').forEach((button) => {
+      button.addEventListener('click', () => addNote(Number(button.dataset.note)));
+    });
     UI.on('btn-next-tx', 'click', finishSale);
     UI.on('btn-undo-sale', 'click', undoLastSale);
     UI.on('btn-settings', 'click', () => {

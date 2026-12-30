@@ -1,4 +1,5 @@
 export * from './cart';
+export * from './color';
 export * from './config';
 export * from './install';
 export * from './item-editor';
@@ -7,5 +8,6 @@ export * from './price-list';
 export * from './recovery';
 export * from './sales';
 export * from './storage';
+export * from './theme';
 export * from './ui';
 export * from './vision';

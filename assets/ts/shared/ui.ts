@@ -1,4 +1,5 @@
-import type { Item } from './models';
+import { Color } from './color';
+import type { Item, TransactionLine } from './models';
 import { StorageError } from './storage';
 
 // ─── Format helpers ──────────────────────────────────────────────────
@@ -130,6 +131,7 @@ function renderItemGrid(items: Item[]): void {
       const tile = document.createElement('div');
       tile.className = 'item-tile';
       tile.style.backgroundColor = item.color;
+      tile.style.color = Color.textColorOn(item.color);
       tile.dataset.id = item.id;
 
       const add = document.createElement('button');
@@ -172,16 +174,33 @@ function renderQuantities(cart: Record<string, number>): void {
 }
 
 // ─── Transaction bar ─────────────────────────────────────────────────
-// `change` null: the received amount is no valid number.
-function renderTransactionBar(total: number, change: number | null): void {
-  const totalEl = document.getElementById('tx-total');
-  if (totalEl) totalEl.textContent = formatCurrency(total);
+// The received amount is empty, no valid number, or gives a change (negative: still missing).
+type ChangeInfo = 'empty' | 'invalid' | number;
 
-  const changeEl = document.getElementById('tx-change');
-  if (changeEl) {
-    changeEl.textContent = change === null ? 'Betrag prüfen' : formatCurrency(change);
-    changeEl.classList.toggle('tx-change-negative', change === null || change < 0);
+function renderTransactionBar(total: number, change: ChangeInfo): void {
+  setText('tx-total', formatCurrency(total));
+  const missing = typeof change === 'number' && change < 0;
+  if (change === 'invalid') {
+    setText('tx-change-label', '');
+    setText('tx-change', 'Betrag prüfen');
+  } else {
+    setText('tx-change-label', missing ? 'Es fehlen' : 'Rückgeld');
+    setText('tx-change', change === 'empty' ? '–' : formatCurrency(Math.abs(change)));
   }
+  document.getElementById('btn-next-tx')?.classList.toggle('is-missing', missing || change === 'invalid');
+}
+
+// Only visible beside the tiles (tablet), where there is room.
+function renderReceipt(lines: TransactionLine[]): void {
+  document.getElementById('receipt')?.replaceChildren(
+    ...lines.map((line) => {
+      const row = document.createElement('li');
+      const amount = document.createElement('strong');
+      amount.textContent = formatCurrency(line.price * line.quantity);
+      row.append(textSpan('', `${line.quantity} × ${line.name}`), amount);
+      return row;
+    }),
+  );
 }
 
 // ─── Setup item edit row ─────────────────────────────────────────────
@@ -362,6 +381,7 @@ export const UI = {
   bindSetupItemsDragDrop,
   renderItemGrid,
   renderQuantities,
+  renderReceipt,
   renderTransactionBar,
   readItemEditRow,
   setText,

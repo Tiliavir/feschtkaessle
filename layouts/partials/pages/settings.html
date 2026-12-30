@@ -45,6 +45,17 @@
     <input id="device-name" type="text" class="text-input" placeholder="z.B. Kasse Grill" autocomplete="off">
   </section>
 
+  <section class="settings-section">
+    <fieldset class="feedback-question">
+      <legend><h2 class="section-title">Darstellung</h2></legend>
+      <div class="feedback-choices">
+        <label class="feedback-choice"><input type="radio" name="theme" value=""><span>System</span></label>
+        <label class="feedback-choice"><input type="radio" name="theme" value="light"><span>Hell</span></label>
+        <label class="feedback-choice"><input type="radio" name="theme" value="dark"><span>Dunkel</span></label>
+      </div>
+    </fieldset>
+  </section>
+
   {{ partial "install.html" "section" }}
 
   <section class="settings-section vision-settings">

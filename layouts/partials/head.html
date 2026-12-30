@@ -10,6 +10,15 @@
 <meta property="og:description" content="{{ .Description | default site.Params.description }}">
 <meta property="og:type" content="website">
 <base href="{{ .Site.BaseURL }}">
+<script>
+  // Before the first paint, see assets/ts/shared/theme.ts
+  (function () {
+    try {
+      var theme = localStorage.getItem('feschtkaessle_theme_v1');
+      if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+    } catch (e) { /* storage blocked: the system decides */ }
+  }());
+</script>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 {{- if .IsHome }}
