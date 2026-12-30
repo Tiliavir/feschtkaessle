@@ -260,8 +260,7 @@ const StatsApp = (() => {
     axisX.setAttribute('y1', String(padding.top + innerH));
     axisX.setAttribute('x2', String(padding.left + innerW));
     axisX.setAttribute('y2', String(padding.top + innerH));
-    axisX.setAttribute('stroke', '#bbb');
-    axisX.setAttribute('stroke-width', '1');
+    axisX.setAttribute('class', 'chart-axis');
     svg.appendChild(axisX);
 
     const axisY = document.createElementNS(NS, 'line');
@@ -269,8 +268,7 @@ const StatsApp = (() => {
     axisY.setAttribute('y1', String(padding.top));
     axisY.setAttribute('x2', String(padding.left));
     axisY.setAttribute('y2', String(padding.top + innerH));
-    axisY.setAttribute('stroke', '#bbb');
-    axisY.setAttribute('stroke-width', '1');
+    axisY.setAttribute('class', 'chart-axis');
     svg.appendChild(axisY);
 
     const yTickIntervals = 4;
@@ -282,7 +280,7 @@ const StatsApp = (() => {
       tickLabel.setAttribute('y', String(tickY + 4));
       tickLabel.setAttribute('text-anchor', 'end');
       tickLabel.setAttribute('font-size', '9');
-      tickLabel.setAttribute('fill', '#888');
+      tickLabel.setAttribute('class', 'chart-label');
       tickLabel.textContent = String(tickVal);
       svg.appendChild(tickLabel);
 
@@ -292,8 +290,7 @@ const StatsApp = (() => {
         gridLine.setAttribute('y1', String(tickY));
         gridLine.setAttribute('x2', String(padding.left + innerW));
         gridLine.setAttribute('y2', String(tickY));
-        gridLine.setAttribute('stroke', '#eee');
-        gridLine.setAttribute('stroke-width', '1');
+        gridLine.setAttribute('class', 'chart-grid');
         svg.appendChild(gridLine);
       }
     }
@@ -308,7 +305,7 @@ const StatsApp = (() => {
       dot.setAttribute('cx', String(x));
       dot.setAttribute('cy', String(y));
       dot.setAttribute('r', '3');
-      dot.setAttribute('fill', '#3498db');
+      dot.setAttribute('class', 'chart-dot');
       const title = document.createElementNS(NS, 'title');
       title.textContent = `${d.label}: ${d.value}`;
       dot.appendChild(title);
@@ -320,7 +317,7 @@ const StatsApp = (() => {
         label.setAttribute('y', String(height - 10));
         label.setAttribute('text-anchor', 'middle');
         label.setAttribute('font-size', '10');
-        label.setAttribute('fill', '#888');
+        label.setAttribute('class', 'chart-label');
         label.textContent = d.label;
         svg.appendChild(label);
       }
@@ -328,9 +325,7 @@ const StatsApp = (() => {
 
     const polyline = document.createElementNS(NS, 'polyline');
     polyline.setAttribute('points', points.trim());
-    polyline.setAttribute('fill', 'none');
-    polyline.setAttribute('stroke', '#3498db');
-    polyline.setAttribute('stroke-width', '2');
+    polyline.setAttribute('class', 'chart-line');
     svg.insertBefore(polyline, svg.childNodes[2] || null);
 
     container.replaceChildren(svg);

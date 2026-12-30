@@ -1,5 +1,5 @@
 import type { AppState, Event as FestEvent, PersistenceStatus } from '../shared/index';
-import { EventConfigs, Install, Models, Recovery, Storage, UI, Vision, VisionError } from '../shared/index';
+import { EventConfigs, Install, Models, Recovery, Storage, Theme, UI, Vision, VisionError } from '../shared/index';
 
 // ─── Settings Page ────────────────────────────────────────────────────────────
 const SettingsApp = (() => {
@@ -12,6 +12,7 @@ const SettingsApp = (() => {
     bindEvents();
     Install.bind();
     Recovery.bind();
+    Theme.bind();
     Storage.onExternalChange(() => {
       state = Storage.loadState();
       renderActiveEvent();

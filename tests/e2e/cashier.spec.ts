@@ -155,7 +155,18 @@ test('touch targets are at least 44 px', async ({ page }) => {
   await open(page);
   await add(page, 'Bier').click();
   const targets: [string, string[]][] = [
-    ['/', ['.tile-minus:not([hidden])', '#btn-settings', '#tx-received', '#btn-next-tx']],
+    [
+      '/',
+      [
+        '.tile-minus:not([hidden])',
+        '#btn-settings',
+        '#tx-received',
+        '#btn-next-tx',
+        '#btn-cancel-tx',
+        '.btn-note',
+        '#btn-clear-received',
+      ],
+    ],
     ['/edit/?id=e1', ['.btn-remove-item', '.drag-handle']],
     ['/settings/', ['.all-event-link', '.all-event-delete']],
   ];
@@ -167,4 +178,94 @@ test('touch targets are at least 44 px', async ({ page }) => {
       if (!selector.startsWith('.all-event')) expect(Math.round(box?.width ?? 0), selector).toBeGreaterThanOrEqual(44);
     }
   }
+});
+
+test('notes add up, "Passend" takes the total, ✕ clears only the amount', async ({ page }) => {
+  await open(page);
+  await add(page, 'Bier').click();
+  await expect(page.locator('#tx-change')).toHaveText('–');
+
+  await page.getByRole('button', { name: '20 € dazu' }).click();
+  await page.getByRole('button', { name: '5 € dazu', exact: true }).click();
+  await expect(page.locator('#tx-received')).toHaveValue('25,00');
+  await expect(page.locator('#btn-next-tx')).toContainText('Rückgeld 22,50 €');
+
+  await page.click('#btn-clear-received');
+  await expect(page.locator('#tx-received')).toHaveValue('');
+  await expect(page.locator('#tx-total')).toHaveText('2,50 €');
+
+  await page.click('#btn-exact');
+  await expect(page.locator('#btn-next-tx')).toContainText('Rückgeld 0,00 €');
+  await add(page, 'Wasser').click();
+  await expect(page.locator('#btn-next-tx')).toContainText('Es fehlen 1,50 €');
+
+  await page.click('#btn-cancel-tx');
+  await expect(page.locator('#tx-total')).toHaveText('0,00 €');
+  await expect(page.locator('#tx-received')).toHaveValue('');
+});
+
+test('tablets show the receipt beside the tiles, phones do not', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 640 });
+  await open(page);
+  await add(page, 'Bier').click();
+  await add(page, 'Bier').click();
+  await expect(page.locator('#receipt li')).toHaveText(['2 × Bier5,00 €']);
+  await expect(page.locator('#receipt')).toBeVisible();
+  const grid = await page.locator('.cashier-main').boundingBox();
+  const bar = await page.locator('.tx-bar').boundingBox();
+  expect(bar?.x).toBeGreaterThanOrEqual((grid?.x ?? 0) + (grid?.width ?? 0));
+
+  await page.setViewportSize({ width: 390, height: 780 });
+  await expect(page.locator('#receipt')).toBeHidden();
+});
+
+for (const [width, height] of [
+  [320, 568],
+  [360, 640],
+  [390, 780],
+  [667, 375],
+  [844, 390],
+  [768, 1024],
+]) {
+  test(`everything needed to finish a sale is on screen at ${width} × ${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await open(page);
+    await add(page, 'Bier').click();
+    await page.click('#btn-next-tx');
+    for (const selector of ['#btn-undo-sale', '#tx-total', '.btn-note', '#tx-received', '#btn-next-tx']) {
+      await expect(page.locator(selector).first(), selector).toBeInViewport({ ratio: 1 });
+    }
+    await expect(page.locator('.item-tile').first()).toBeInViewport({ ratio: 1 });
+    // Nothing runs out of its box, also with a three-digit total.
+    await page.click('#btn-clear-received');
+    await add(page, 'Bier').evaluate((button: HTMLElement) => {
+      for (let i = 0; i < 50; i++) button.click();
+    });
+    const tooWide = await page
+      .locator('.tx-bar, .tx-bar button')
+      .evaluateAll((elements) =>
+        elements.filter((element) => element.scrollWidth > element.clientWidth).map((element) => element.textContent),
+      );
+    expect(tooWide).toEqual([]);
+  });
+}
+
+test('dark mode follows the system unless chosen in the settings', async ({ page }) => {
+  const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await open(page, '/settings/');
+  const dark = await background();
+  await expect(page.getByLabel('System')).toBeChecked();
+
+  await page.getByText('Hell', { exact: true }).click();
+  expect(await background()).not.toBe(dark);
+  await page.goto('/');
+  expect(await background()).not.toBe(dark);
+
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/settings/');
+  await page.getByText('Dunkel', { exact: true }).click();
+  expect(await background()).toBe(dark);
+  await page.getByText('System', { exact: true }).click();
+  expect(await background()).not.toBe(dark);
 });

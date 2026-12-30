@@ -30,6 +30,8 @@ The app is a **Multi-Page Application (MPA)** built with [Hugo](https://gohugo.i
 - **`assets/ts/shared/vision.ts`** — Photo → price list via OpenRouter: connect with OAuth PKCE (no app registration; verifier + state in `sessionStorage`, callback `?code=&state=` on the calling page), key in `feschtkaessle_vision_v1` (`{ provider: "openrouter", apiKey }`; keys of the former direct providers are dropped on load), model `openrouter/free` (routes to a free model that takes images). Exports `Vision` namespace.
 - **`assets/ts/shared/sales.ts`** — Sales export (JSON, `type: "feschtkaessle-sales"`, version 1) for merging devices, merge (dedupe by transaction id; statistics group by name + price), CSV statement (`;`, decimal comma, UTF-8 BOM). Exports `Sales` namespace.
 - **`assets/ts/shared/cart.ts`** — The running sale in `feschtkaessle_cart_v1` (`{ eventId, cart, received }`), so it survives a reload. Exports `Cart` namespace.
+- **`assets/ts/shared/theme.ts`** — Light/dark choice in `feschtkaessle_theme_v1` (absent: the system decides), applied before the first paint in `layouts/partials/head.html`. Colors are custom properties in `assets/scss/_app.scss`. Exports `Theme` namespace.
+- **`assets/ts/shared/color.ts`** — Black or white text on an item's color. Exports `Color` namespace.
 - **`assets/ts/shared/recovery.ts`** — Notice and download for unreadable stored data. Exports `Recovery` namespace.
 - **`assets/ts/shared/index.ts`** — Re-exports all shared modules.
 

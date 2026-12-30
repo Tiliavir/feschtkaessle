@@ -5,37 +5,44 @@
   </header>
   {{ partial "install.html" "bar" }}
 
-  <main class="cashier-main">
-    <div id="item-grid" class="item-grid"></div>
-  </main>
+  <div class="cashier-body">
+    <main class="cashier-main">
+      <div id="item-grid" class="item-grid"></div>
+    </main>
 
-  <footer class="tx-bar">
-    <div id="last-sale" class="undo-bar" hidden>
-      <output id="last-sale-text"></output>
-      <button id="btn-undo-sale" class="btn-undo" type="button">Rückgängig</button>
-    </div>
-    <div class="tx-row">
-      <span class="tx-label">Summe</span>
-      <span id="tx-total" class="tx-value tx-total">0,00 €</span>
-    </div>
-    <div class="tx-row">
-      <label for="tx-received" class="tx-label">Erhalten</label>
-      <input
-        id="tx-received"
-        type="text"
-        inputmode="decimal"
-        class="tx-input"
-        placeholder="0,00"
-        autocomplete="off"
-      >
-    </div>
-    <div class="tx-row">
-      <span class="tx-label">Rückgeld</span>
-      <span id="tx-change" class="tx-value">0,00 €</span>
-    </div>
-    <div class="tx-buttons">
-      <button id="btn-cancel-tx" class="btn btn-danger">✕ Abbrechen</button>
-      <button id="btn-next-tx" class="btn btn-primary">✓ Abschliessen</button>
-    </div>
-  </footer>
+    <footer class="tx-bar">
+      <ul id="receipt" class="receipt" aria-label="Laufender Verkauf"></ul>
+      <div id="last-sale" class="undo-bar" hidden>
+        <output id="last-sale-text"></output>
+        <button id="btn-undo-sale" class="btn-undo" type="button">Rückgängig</button>
+      </div>
+      <div class="tx-row">
+        <span class="tx-label">Summe</span>
+        <button id="btn-cancel-tx" class="btn-discard" type="button">Leeren</button>
+        <span id="tx-total" class="tx-total">0,00 €</span>
+      </div>
+      <fieldset class="tx-notes" aria-label="Erhaltener Betrag">
+        <button id="btn-exact" class="btn-note" type="button">Passend</button>
+        {{- range slice 5 10 20 50 }}
+        <button class="btn-note" type="button" data-note="{{ . }}" aria-label="{{ . }} € dazu">{{ . }}</button>
+        {{- end }}
+      </fieldset>
+      <div class="tx-row">
+        <label for="tx-received" class="tx-label">Erhalten</label>
+        <input
+          id="tx-received"
+          type="text"
+          inputmode="decimal"
+          class="tx-input"
+          placeholder="0,00"
+          autocomplete="off"
+        >
+        <button id="btn-clear-received" class="btn-note" type="button" aria-label="Erhaltenen Betrag löschen">✕</button>
+      </div>
+      <button id="btn-next-tx" class="btn btn-primary btn-finish" type="button">
+        <span class="tx-change"><span id="tx-change-label">Rückgeld</span> <span id="tx-change">–</span></span>
+        <span>Abschliessen</span>
+      </button>
+    </footer>
+  </div>
 {{ end }}
