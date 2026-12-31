@@ -269,3 +269,36 @@ test('dark mode follows the system unless chosen in the settings', async ({ page
   await page.getByText('System', { exact: true }).click();
   expect(await background()).not.toBe(dark);
 });
+
+// Upright phone, the same with the keyboard open, low landscape with browser bars, tablet.
+for (const [width, height] of [
+  [360, 640],
+  [360, 340],
+  [640, 280],
+  [844, 300],
+  [1024, 600],
+]) {
+  test(`only the item list scrolls at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const items = Array.from({ length: 30 }, (_, i) => ({ ...ITEMS[0], id: `i${i}`, name: `Artikel ${i}` }));
+    const state = { events: [{ ...fest('e1', 'Sommerfest'), items }], activeEventId: 'e1', deviceId: 'dev-a' };
+    await page.addInitScript(([key, value]) => localStorage.setItem(key, value), [STORAGE_KEY, JSON.stringify(state)]);
+    await page.goto('/');
+    // The bar is at its tallest with a last sale to take back.
+    await page.locator('.tile-add').first().click();
+    await page.click('#btn-next-tx');
+    await page.locator('.tile-add').first().click();
+
+    const overflow = await page.evaluate(() => {
+      const hidden = (selector: string) => {
+        const element = document.querySelector(selector);
+        return element ? element.scrollHeight - element.clientHeight : Number.NaN;
+      };
+      return { page: hidden('html'), frame: hidden('body'), bar: hidden('.tx-bar'), list: hidden('.cashier-main') };
+    });
+    expect(overflow).toMatchObject({ page: 0, frame: 0, bar: 0 });
+    expect(overflow.list).toBeGreaterThan(0);
+    await expect(page.locator('body')).toHaveCSS('position', 'fixed');
+    await expect(page.locator('#btn-next-tx')).toBeInViewport({ ratio: 1 });
+  });
+}
