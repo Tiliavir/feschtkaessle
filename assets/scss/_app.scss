@@ -108,6 +108,10 @@ textarea {
   font-family: inherit;
 }
 
+html {
+  overscroll-behavior: none;
+}
+
 // ─── App header ───────────────────────────────────────────────────────────────
 .app-header {
   background: $color-header-bg;
@@ -765,6 +769,42 @@ textarea {
   }
 }
 
+// Very low landscape (phone with browser bars): the amounts fit without scrolling.
+@media (max-height: 340px) and (min-width: 560px) and (orientation: landscape) { /* stylelint-disable-line media-feature-range-notation */
+  .tx-bar {
+    gap: 0.1rem;
+    padding-block: 0.1rem;
+  }
+
+  .tx-bar .btn-discard,
+  .tx-bar .btn-note,
+  .tx-bar .btn-undo,
+  .tx-bar .tx-input {
+    min-height: 40px;
+  }
+
+  .tx-bar .tx-input {
+    padding-block: 0.25rem;
+  }
+
+  .btn-finish {
+    min-height: 48px;
+    padding-block: 0.1rem;
+  }
+}
+
+// Upright phone with the keyboard open: only what is needed to type the amount.
+@media (max-height: 480px) and (max-width: 559px) { /* stylelint-disable-line media-feature-range-notation */
+  .cashier-header {
+    padding-block: 0.15rem;
+  }
+
+  .tx-bar .tx-notes,
+  .tx-bar .undo-bar {
+    display: none;
+  }
+}
+
 // The receipt needs room above the amounts.
 @media (min-width: 700px) and (min-height: 560px) { /* stylelint-disable-line media-feature-range-notation */
   .receipt {
@@ -885,11 +925,12 @@ html[data-direction="back"] {
 .full-page {
   display: flex;
   flex-direction: column;
-  height: 100vh;
-
-  // dvh adapts to the visible viewport on mobile (excludes browser chrome)
-  height: 100dvh;
+  inset: 0;
   overflow: hidden;
+
+  // The frame never scrolls, only the main area inside it: fixed takes it out of the
+  // document, so there is nothing to scroll whatever height the browser bars leave.
+  position: fixed;
 }
 
 // ─── Pfand hint ───────────────────────────────────────────────────────────────
